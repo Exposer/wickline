@@ -762,6 +762,13 @@ body.popout .hide-popout { display: none; }
 .form-note code { font: 11.5px var(--mono); color: var(--accent-text); }
 .settings-card { width: min(520px, 100%); }
 .settings-card .form label { grid-template-columns: 140px 1fr; }
+.settings-card .form { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.settings-card .form > * { flex-shrink: 0; }
+.settings-card .form > .pop-actions {
+  position: sticky; bottom: -16px; z-index: 1;
+  margin: 12px -18px -16px; padding: 10px 18px 16px;
+  background: var(--panel); border-top: 1px solid var(--panel-2);
+}
 .set-mode { padding: 10px 12px; border-radius: var(--radius); background: var(--panel-2); color: var(--text); font-size: 12.5px; line-height: 1.5; }
 .set-mode b { color: var(--text-strong); }
 .set-static, .set-proxy { display: flex; flex-direction: column; gap: 10px; }
