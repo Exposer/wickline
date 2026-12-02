@@ -38,6 +38,19 @@ export function crosshairText(meta, t, zone, daily, lang) {
   return daily ? date : `${date}   ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
 }
 
+/** A zone's distance from UTC right now, as "UTC+2" ("UTC" at zero, '' when there is no zone). */
+export function utcSuffix(zone, at = Date.now() / 1000) {
+  if (!zone) return '';
+  const off = tzOffset(zone === 'utc' ? 'UTC' : zone, at);
+  if (off == null) return '';
+  if (off === 0) return 'UTC';
+  const sign = off < 0 ? '-' : '+';
+  const abs = Math.abs(off);
+  const h = Math.floor(abs / 3600);
+  const m = Math.floor((abs % 3600) / 60);
+  return `UTC${sign}${h}${m ? `:${pad2(m)}` : ''}`;
+}
+
 /** A tick mark's text for the chosen clock. Types are Lightweight Charts': 0 year, 1 month, 2 day, 3 time, 4 time with seconds. */
 export function tickText(meta, t, zone, daily, type, locale) {
   const d = new Date(clockSeconds(meta, t, zone, daily) * 1000);

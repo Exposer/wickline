@@ -6,7 +6,7 @@ const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 globalThis.window = new EventTarget();
 
-const { chosenZone, clockSeconds, tickText, crosshairText } = await import('../public/js/time-display.js');
+const { chosenZone, clockSeconds, tickText, crosshairText, utcSuffix } = await import('../public/js/time-display.js');
 
 let failed = 0;
 const test = (name, fn) => {
@@ -74,6 +74,15 @@ test('the crosshair label keeps the chart\'s own shape', () => {
   assert.equal(crosshairText(ny, t, 'Europe/Madrid', false, 'en'), "01 Jul '26   15:30");
   assert.equal(crosshairText(ny, t, 'Europe/Madrid', true, 'es'), '2026-07-01');
   assert.equal(crosshairText(ny, t, 'Europe/Madrid', true, 'en'), "01 Jul '26");
+});
+
+test('the UTC suffix a zone has right now', () => {
+  assert.equal(utcSuffix(null), '');
+  assert.equal(utcSuffix('Mars/Olympus'), '');
+  assert.equal(utcSuffix('utc'), 'UTC');
+  assert.equal(utcSuffix('Europe/Madrid', at(2026, 7, 1)), 'UTC+2');
+  assert.equal(utcSuffix('Europe/Madrid', at(2026, 1, 15)), 'UTC+1');
+  assert.equal(utcSuffix('America/New_York', at(2026, 1, 15)), 'UTC-5');
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

@@ -34,6 +34,7 @@ import {
   setCommunityView, likeUrl, isOfficial, authorLabel,
 } from './community.js';
 import { settings, apiUrl, dataMode } from './env.js';
+import { chosenZone, utcSuffix } from './time-display.js';
 import { tdCheckKey } from './twelvedata.js';
 import { checkForUpdate } from './update.js';
 import { initHistoryUI, openHistorySettings } from './history-ui.js';
@@ -623,6 +624,12 @@ function openSettings() {
   const tz = $('#set-tz');
   tz.value = settings.chartTimeZone;
   if (!tz.value) tz.value = 'exchange';
+  // "(UTC+2) Madrid": how far each zone is from UTC right now.
+  for (const o of tz.options) {
+    o.dataset.label ??= o.textContent;
+    const suffix = o.value === 'utc' ? '' : utcSuffix(o.value);
+    o.textContent = suffix ? `(${suffix}) ${o.dataset.label}` : o.dataset.label;
+  }
   $('#set-td-key').value = settings.tdKey;
   $('#set-td-rate').value = settings.tdRate;
   $('#set-api').value = settings.apiBase;
@@ -1657,9 +1664,16 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Clock (charts show exchange time for stocks and your local time for crypto)
+// The status-bar clock, in the chart's clock when one is chosen (the exchange's own time is per chart).
 function tickClock() {
-  $('#clock').textContent = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const zone = chosenZone();
+  const now = new Date();
+  const text = now.toLocaleTimeString(locale, {
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    ...(zone ? { timeZone: zone === 'utc' ? 'UTC' : zone } : {}),
+  });
+  const suffix = utcSuffix(zone);
+  $('#clock').textContent = suffix ? `${text} ${suffix}` : text;
 }
 setInterval(tickClock, 1000);
 tickClock();
