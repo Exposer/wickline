@@ -234,6 +234,7 @@ kbd { font: 11px var(--mono); color: var(--muted); margin-left: auto; }
   position: absolute; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg);
   left: calc(var(--x, 0) * 100%); top: calc(var(--y, 0) * 100%);
   width: calc(var(--w, 1) * 100% - var(--gx, 0px)); height: calc(var(--h, 1) * 100% - var(--gy, 0px));
+  isolation: isolate; /* keeps the pane separators under the modals */
 }
 .charts.has-max .cell:not(.max), .charts.has-max .split { display: none; }
 .charts.has-max .cell.max { left: 0; top: 0; width: 100%; height: 100%; }
