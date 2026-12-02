@@ -620,6 +620,9 @@ window.addEventListener('wickline:alpaca', () => {
 function openSettings() {
   openHistorySettings(); // downloaded history: only with the app's own server
   $('#set-lang').value = savedLang() ?? '';
+  const tz = $('#set-tz');
+  tz.value = settings.chartTimeZone;
+  if (!tz.value) tz.value = 'exchange';
   $('#set-td-key').value = settings.tdKey;
   $('#set-td-rate').value = settings.tdRate;
   $('#set-api').value = settings.apiBase;
@@ -717,6 +720,8 @@ $('#data-mode').addEventListener('click', openSettings);
 settingsModal.addEventListener('mousedown', (e) => { if (e.target === settingsModal) settingsModal.hidden = true; });
 settingsModal.querySelector('.close').addEventListener('click', () => { settingsModal.hidden = true; });
 settingsModal.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); }); // Escape reaches the key handler, which closes it
+// A pop-out or another window changed the chart clock: reload it the way this window does after saving.
+addEventListener('storage', (e) => { if (e.key === 'wickline.chartTimeZone') location.reload(); });
 $('#set-test').addEventListener('click', async () => {
   const status = $('#set-status');
   const key = $('#set-td-key').value.trim();
@@ -738,6 +743,7 @@ $('#settings-form').addEventListener('submit', async (e) => {
   settings.set('tdKey', $('#set-td-key').value.trim());
   settings.set('tdRate', Math.max(1, Math.round(Number($('#set-td-rate').value) || 8)));
   settings.set('apiBase', $('#set-api').value.trim());
+  settings.set('chartTimeZone', $('#set-tz').value);
   setLang($('#set-lang').value || null); // '' = follow the system
   settingsModal.hidden = true;
   location.reload(); // simplest way to reconnect every chart with the new sources
