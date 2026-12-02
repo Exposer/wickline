@@ -1,0 +1,48 @@
+// Chart time is the exchange's wall clock written as UTC (09:30 in New York is stored as 09:30Z), so
+// showing another clock means adding that zone's offset for the bar's own day. Labels only: bar.time,
+// drawings, alerts and scripts keep their meaning.
+
+import { chartToUtc, offsetAt, tzOffset } from './tz.js';
+import { settings } from './env.js';
+
+const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+
+/** The clock picked in the settings, or null for the exchange's own (the default). */
+export function chosenZone() {
+  const v = settings.chartTimeZone;
+  const zone = v === 'exchange' ? null : v === 'local' ? localZone() : v;
+  return zone && tzOffset(zone, Date.now() / 1000) != null ? zone : null;
+}
+
+/** A chart time as the wall clock of `zone`, in seconds. Daily bars keep their session date. */
+export function clockSeconds(meta, t, zone, daily) {
+  if (!zone || daily) return t;
+  const utc = chartToUtc(meta?.exchangeTz ?? null, t, meta?.tzOffset || 0);
+  return utc + offsetAt(zone, utc, 0);
+}
+
+const monthShort = (locale, d) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', month: 'short' }).format(d);
+const clock = (locale, d, seconds) => new Intl.DateTimeFormat(locale, {
+  timeZone: 'UTC', hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), hourCycle: 'h23',
+}).format(d);
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** The crosshair label: the text the chart library builds, read in the chosen clock ('2026-07-01  13:05'). */
+export function crosshairText(meta, t, zone, daily, lang) {
+  const d = new Date(clockSeconds(meta, t, zone, daily) * 1000);
+  const date = lang === 'en'
+    ? `${pad2(d.getUTCDate())} ${monthShort('en', d)} '${String(d.getUTCFullYear()).slice(-2)}`
+    : `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+  // Three spaces: the library's own label leaves that gap.
+  return daily ? date : `${date}   ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+}
+
+/** A tick mark's text for the chosen clock. Types are Lightweight Charts': 0 year, 1 month, 2 day, 3 time, 4 time with seconds. */
+export function tickText(meta, t, zone, daily, type, locale) {
+  const d = new Date(clockSeconds(meta, t, zone, daily) * 1000);
+  if (type === 0) return String(d.getUTCFullYear());
+  if (type === 1) return monthShort(locale, d);
+  if (type === 2) return String(d.getUTCDate());
+  return clock(locale, d, type === 4);
+}

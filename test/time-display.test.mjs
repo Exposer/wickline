@@ -1,0 +1,80 @@
+// Tests for the chart clock (public/js/time-display.js): the zone chosen in the settings, chart time
+// read in another zone, daily bars left alone, and the axis labels of the five tick types.
+import assert from 'node:assert/strict';
+
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
+globalThis.window = new EventTarget();
+
+const { chosenZone, clockSeconds, tickText, crosshairText } = await import('../public/js/time-display.js');
+
+let failed = 0;
+const test = (name, fn) => {
+  try { fn(); console.log(`  ok   ${name}`); } catch (e) { failed++; console.log(`  FAIL ${name}\n       ${e.message}`); }
+};
+
+const pick = (v) => mem.set('wickline.chartTimeZone', JSON.stringify(v));
+const at = (y, mo, d, h = 12, mi = 0) => Date.UTC(y, mo - 1, d, h, mi) / 1000;
+const ny = { exchangeTz: 'America/New_York', tzOffset: -18000 };
+
+test('the setting picks the clock; exchange is no clock at all', () => {
+  pick('exchange');
+  assert.equal(chosenZone(), null);
+  pick('utc');
+  assert.equal(chosenZone(), 'utc');
+  pick('Europe/Madrid');
+  assert.equal(chosenZone(), 'Europe/Madrid');
+  pick('Mars/Olympus');
+  assert.equal(chosenZone(), null, 'an unknown zone falls back to exchange time');
+  pick('local');
+  assert.equal(chosenZone(), Intl.DateTimeFormat().resolvedOptions().timeZone || null);
+});
+
+test('a New York summer bar read in Madrid is 15:30, in winter and in summer', () => {
+  const summer = at(2026, 7, 1, 9, 30); // 09:30 chart time: the New York open in July
+  assert.equal(clockSeconds(ny, summer, 'Europe/Madrid', false), at(2026, 7, 1, 15, 30));
+  const winter = at(2026, 11, 2, 9, 30); // the same open in November
+  assert.equal(clockSeconds(ny, winter, 'Europe/Madrid', false), at(2026, 11, 2, 15, 30));
+});
+
+test('the same instant lines up on a stock and on a crypto pair', () => {
+  const utc = at(2026, 7, 1, 13, 30);
+  const stock = utc + (-4 * 3600); // chart time: exchange wall clock
+  const crypto = utc + (3 * 3600); // chart time: UTC plus the feed's constant shift
+  assert.equal(clockSeconds(ny, stock, 'Europe/Madrid', false), at(2026, 7, 1, 15, 30));
+  assert.equal(clockSeconds({ tzOffset: 3 * 3600 }, crypto, 'Europe/Madrid', false), at(2026, 7, 1, 15, 30));
+});
+
+test('exchange time and daily bars are left untouched', () => {
+  const t = at(2026, 7, 1, 9, 30);
+  assert.equal(clockSeconds(ny, t, null, false), t);
+  const day = at(2026, 7, 1, 0, 0);
+  assert.equal(clockSeconds(ny, day, 'Europe/Madrid', true), day);
+});
+
+test('axis labels for every tick type', () => {
+  const t = at(2026, 7, 1, 9, 30); // 09:30 New York, summer
+  assert.equal(tickText(ny, t, 'Europe/Madrid', false, 0, 'en'), '2026');
+  assert.equal(tickText(ny, t, 'Europe/Madrid', false, 1, 'en'), 'Jul');
+  assert.equal(tickText(ny, t, 'Europe/Madrid', false, 2, 'en'), '1');
+  assert.equal(tickText(ny, t, 'Europe/Madrid', false, 3, 'en'), '15:30');
+  assert.equal(tickText(ny, t, 'Europe/Madrid', false, 4, 'en'), '15:30:00');
+  assert.equal(tickText(ny, t, 'Europe/Madrid', false, 3, 'de'), '15:30');
+});
+
+test('a daily chart labels the session date, not a shifted one', () => {
+  const day = at(2026, 7, 1, 0, 0);
+  assert.equal(tickText(ny, day, 'Europe/Madrid', true, 2, 'en'), '1');
+  assert.equal(tickText(ny, day, 'Europe/Madrid', true, 1, 'en'), 'Jul');
+});
+
+test('the crosshair label keeps the chart\'s own shape', () => {
+  const t = at(2026, 7, 1, 9, 30); // 09:30 New York, summer
+  assert.equal(crosshairText(ny, t, 'Europe/Madrid', false, 'es'), '2026-07-01   15:30');
+  assert.equal(crosshairText(ny, t, 'Europe/Madrid', false, 'en'), "01 Jul '26   15:30");
+  assert.equal(crosshairText(ny, t, 'Europe/Madrid', true, 'es'), '2026-07-01');
+  assert.equal(crosshairText(ny, t, 'Europe/Madrid', true, 'en'), "01 Jul '26");
+});
+
+if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
+console.log('time display: all checks passed');
