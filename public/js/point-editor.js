@@ -34,6 +34,7 @@ export function editablePoints(d) {
     case 'hline': return [P('p1', t('draw.ed.level'), true, false)];
     case 'vline': return [P('p1', t('draw.ed.time'), false, true)];
     case 'avwap': return [P('p1', t('draw.ed.anchor'), false, true)];
+    case 'vprofile': return [P('p1', n(1), false, true), P('p2', n(2), false, true)];
     case 'hray': case 'text': case 'arrowUp': case 'arrowDown': return [P('p1', n(1))];
     case 'long': case 'short':
       return [P('p1', t('draw.ed.entry')), P('p2', t('draw.ed.target')), P('p3', t('draw.ed.stop'), true, false)];

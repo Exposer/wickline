@@ -635,6 +635,157 @@ ok('history availability updates when switching symbol contexts and stays read-o
   assert.equal(empty._histories.size, 0, 'reading availability must not create a history');
 });
 
+ok('volume profile is a two-point drawing tool', () => {
+  assert.equal(TOOLS.vprofile.points, 2);
+  assert.ok(TOOLS.vprofile.color.startsWith('#'));
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  assert.equal(d.type, 'vprofile');
+  assert.equal(d.p1.time, l.bars[10].time);
+  assert.equal(d.p2.time, l.bars[50].time);
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  const vp = l._vp(d);
+  assert.ok(vp.points.length > 0);
+  assert.equal(vp.total, 41 * 100); // bars 10..50 inclusive, all with volume 100
+});
+
+ok('a volume profile paints its range, histogram and value-area levels', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  const { ctx, calls } = recorder();
+  const target = {
+    useMediaCoordinateSpace: (fn) => fn({ context: ctx, mediaSize: { width: 800, height: 400 } }),
+    useBitmapCoordinateSpace: (fn) => fn({ context: ctx, horizontalPixelRatio: 1, verticalPixelRatio: 1 }),
+  };
+  l._draw(target);
+  const rects = calls.filter((c) => c[0] === 'fillRect');
+  assert.ok(rects.length > 2, `only ${rects.length} rectangles`);
+  assert.ok(calls.some((c) => c[0] === 'set' && c[1] === 'fillStyle'), 'no fill color set');
+  assert.ok(calls.some((c) => c[0] === 'fillText' && String(c[1]).startsWith('POC')), 'no POC label');
+  assert.ok(l.hitTest(450, 500), 'the bars can be selected');
+  assert.equal(l.hitTest(300, 500), null, 'the shaded background is not selectable');
+  l.select(d.id);
+  assert.ok(l._handles(d).length === 2, 'both range ends can be dragged');
+});
+
+const vpRects = (layer, d, cfg = {}) => {
+  d.vp = cfg;
+  const { ctx, calls } = recorder();
+  layer._drawVProfile(ctx, d, { context: ctx, horizontalPixelRatio: 1, verticalPixelRatio: 1,
+    bitmapSize: { width: 800, height: 400 } });
+  return { calls, rects: calls.filter((c) => c[0] === 'fillRect').slice(1) };
+};
+
+ok('default placement is right: bins grow leftwards from the end of the selected range', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  const { rects } = vpRects(l, d);
+  const x2 = l._x(d.p2.time);
+  assert.ok(rects.length > 2);
+  assert.ok(rects.every((r) => Math.abs(r[1] + r[3] - x2) < 2), 'every bin ends at the range');
+});
+
+ok('placement left grows rightwards from the start of the range', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  const { rects } = vpRects(l, d, { placement: 'left' });
+  const x1 = l._x(d.p1.time);
+  assert.ok(rects.every((r) => Math.abs(r[1] - x1) < 2), 'every bin starts at the range');
+});
+
+ok('width is a percentage of the selected range, and colours come from the config', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  const { calls, rects } = vpRects(l, d, { width: 20, up: '#123456', down: '#abcdef', box: '#000000' });
+  const range = Math.abs(l._x(d.p2.time) - l._x(d.p1.time));
+  assert.ok(Math.max(...rects.map((r) => r[3])) <= range * 0.21, 'the widest bin fits 20% of the box');
+  assert.ok(calls.some((c) => c[0] === 'set' && String(c[2]).includes('18,52,86')), 'up colour used');
+  assert.ok(calls.some((c) => c[0] === 'set' && String(c[2]).includes('0,0,0')), 'box colour used');
+});
+
+ok('VAH, VAL and POC can each be hidden', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  const { calls } = vpRects(l, d, { vah: false, val: false, poc: false });
+  const text = calls.filter((c) => c[0] === 'fillText').map((c) => String(c[1]));
+  assert.deepEqual(text, []);
+  const shown = vpRects(l, d, {}).calls.filter((c) => c[0] === 'fillText').map((c) => String(c[1]));
+  assert.equal(shown.length, 3);
+});
+
+ok('POC / VAH / VAL labels sit on the open side, opposite the bars', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  const left = l._x(d.p1.time), right = l._x(d.p2.time);
+  const labelsFor = (placement) => vpRects(l, d, { placement }).calls
+    .filter((c) => c[0] === 'fillText').map((c) => c[2]);
+  const toRight = labelsFor('left');
+  assert.equal(toRight.length, 3);
+  assert.ok(toRight.every((x) => x > right), 'placement Left: bars on the left, labels to the right');
+  const toLeft = labelsFor('right');
+  assert.equal(toLeft.length, 3);
+  assert.ok(toLeft.every((x) => x < left), 'placement Right: bars on the right, labels to the left');
+});
+
+ok('ticks-per-row mode derives the bin count from the range and tick size', () => {
+  const l = makeLayer(); // every bar high 60, low 40 → range 20
+  l.tickSize = 0.5;
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  d.vp = { rowMode: 'ticks', ticks: 2 }; // rowHeight = 2 * 0.5 = 1 → 20 rows
+  assert.equal(l._vp(d).points.length, 20);
+  d.vp = { rowMode: 'rows', rows: 8 };
+  assert.equal(l._vp(d).points.length, 8);
+});
+
+const mixedBars = () => ([
+  { time: 0, open: 10, high: 10, low: 10, close: 10, volume: 100 },       // up, bucket 0
+  { time: 1, open: 20, high: 20, low: 18.9, close: 19, volume: 40 },      // down, bucket 1
+  { time: 2, open: 30, high: 30, low: 30, close: 30, volume: 20 },        // up, bucket 2
+  { time: 3, open: 40, high: 40, low: 38.9, close: 39, volume: 10 },      // down, bucket 3
+]);
+
+ok('volume type total draws one bar per row; up/down draws two', () => {
+  const l = makeLayer();
+  l.setBars(mixedBars());
+  const d = place(l, 'vprofile', { x: 0, y: 300 }, { x: 30, y: 150 });
+  const total = vpRects(l, d, { rows: 4, volume: 'total' });
+  assert.equal(total.rects.length, 4, 'total: one segment per non-empty row');
+  const updown = vpRects(l, d, { rows: 4, volume: 'updown' });
+  assert.equal(updown.rects.length, 4, 'up/down: one up or down segment per non-empty row');
+});
+
+ok('each level line uses its own configured colour', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  const { calls } = vpRects(l, d, { pocColor: '#112233', vahColor: '#445566', valColor: '#778899', up: '#abcdef' });
+  const strokes = calls.filter((c) => c[0] === 'set' && c[1] === 'strokeStyle').map((c) => c[2]);
+  assert.ok(strokes.includes('rgba(17,34,51,1)') || strokes.includes('#112233'), `POC colour missing from ${strokes}`);
+  assert.ok(strokes.includes('rgba(68,85,102,1)') || strokes.includes('#445566'), `VAH colour missing from ${strokes}`);
+  assert.ok(strokes.includes('rgba(119,136,153,1)') || strokes.includes('#778899'), `VAL colour missing from ${strokes}`);
+  assert.ok(!strokes.some((c) => String(c).includes('171,205,239')), 'the volume colour must not leak into a level line');
+});
+
+ok('a profile is selected only on its bars, not on the shaded background', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  d.vp = { placement: 'right', width: 30 }; // strip is the right 30%: x 380..500
+  assert.ok(l.hitTest(450, 500), 'clicking on a histogram bar selects it');
+  assert.equal(l.hitTest(200, 500), null, 'clicking the shaded background does not');
+  assert.equal(l.hitTest(450, 200), null, 'clicking above the profile does not');
+  assert.equal(l.hitTest(700, 500), null, 'clicking outside the range does not');
+  d.vp = { placement: 'left', width: 30 }; // strip is the left 30%: x 100..220
+  assert.ok(l.hitTest(150, 500), 'left placement: the strip is on the left');
+  assert.equal(l.hitTest(450, 500), null, 'left placement: the right side is background');
+});
+
 ok('the tools are registered', () => {
   assert.equal(TOOLS.arrowUp.points, 1);
   assert.equal(TOOLS.arrowDown.points, 1);

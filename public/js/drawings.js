@@ -8,6 +8,7 @@ import { STROKE_TOOLS, strokeOf } from './stroke.js';
 import { activeLevels, fibOf, labelText, levelPrice } from './fib.js';
 import { LABEL_TOOLS, labelPosDefault } from './point-editor.js';
 import { measurementStats, measurementText } from './measurement.js';
+import { volumeProfile, vpOf } from './volume-profile.js';
 
 export const TOOLS = {
   cursor: { label: t('draw.tool.cursor'), points: 0 },
@@ -26,6 +27,7 @@ export const TOOLS = {
   long: { label: t('draw.tool.long'), points: 2, color: '#34B886' },
   short: { label: t('draw.tool.short'), points: 2, color: '#EC5246' },
   avwap: { label: t('draw.tool.avwap'), points: 1, color: '#E040FB' },
+  vprofile: { label: t('draw.tool.vprofile'), points: 2, color: '#4FA3F7' },
   arrowUp: { label: t('draw.tool.arrowUp'), points: 1, color: '#34B886', symbol: true },
   arrowDown: { label: t('draw.tool.arrowDown'), points: 1, color: '#EC5246', symbol: true },
 };
@@ -208,7 +210,7 @@ export class DrawingLayer {
     this._changed(false);
   }
 
-  setBars(bars) { this.bars = bars; this._request?.(); }
+  setBars(bars, tickSize) { this.bars = bars; if (tickSize != null) this.tickSize = tickSize; this._request?.(); }
   setTheme(theme) { this.theme = theme; this._request?.(); }
 
   setTool(tool) {
@@ -530,6 +532,25 @@ export class DrawingLayer {
     return d._vwapCache;
   }
 
+  /** A fixed-range volume profile, cached while its range, settings and bars stay the same. */
+  _vp(d, cfg = vpOf(d)) {
+    const bars = this.bars, n = bars.length;
+    const a = Math.round(this.logicalFromTime(Math.min(d.p1.time, d.p2.time)));
+    const b = Math.round(this.logicalFromTime(Math.max(d.p1.time, d.p2.time)));
+    const opts = cfg.rowMode === 'ticks'
+      ? { rowHeight: cfg.ticks * (this.tickSize || 1), tickSize: this.tickSize, valueArea: cfg.vaPercent / 100, distribution: cfg.distribution }
+      : { bins: cfg.rows, tickSize: this.tickSize, valueArea: cfg.vaPercent / 100, distribution: cfg.distribution };
+    const last = n ? bars[n - 1] : null;
+    const key = `${a}|${b}|${cfg.rowMode}|${cfg.rows}|${cfg.ticks}|${cfg.vaPercent}|${cfg.distribution}|${this.tickSize}|${n}|${last?.time ?? 0}|${last?.close ?? 0}|${last?.volume ?? 0}`;
+    if (d._vpKey !== key || d._vpBars !== bars) {
+      const profile = volumeProfile(bars, a, b, opts);
+      Object.defineProperty(d, '_vpCache', { value: profile, writable: true, configurable: true, enumerable: false });
+      Object.defineProperty(d, '_vpKey', { value: key, writable: true, configurable: true, enumerable: false });
+      Object.defineProperty(d, '_vpBars', { value: bars, writable: true, configurable: true, enumerable: false });
+    }
+    return d._vpCache;
+  }
+
   /**
    * A time's x. logicalToCoordinate() gives 0 for an index between two bars (issue #14: a Fib drawn on
    * 4h, seen on 1D, had a point at the chart's left edge), so place it between its two bars' x.
@@ -775,6 +796,28 @@ export class DrawingLayer {
   }
 
   _distance(d, x, y, boxMargin = 0) {
+    if (d.type === 'vprofile') {
+      const cfg = vpOf(d), profile = this._vp(d, cfg);
+      const a = this._x(d.p1.time), b = this._x(d.p2.time);
+      if (!profile || a == null || b == null) return null;
+      const left = Math.min(a, b), right = Math.max(a, b);
+      const span = Math.max(0, right - left) * (cfg.width / 100);
+      const growRight = cfg.placement === 'left';
+      const stripLo = growRight ? left : right - span, stripHi = growRight ? left + span : right;
+      const top = this._y(profile.max), bottom = this._y(profile.min);
+      if (top == null || bottom == null) return null;
+      if (x >= stripLo - HIT_PX && x <= stripHi + HIT_PX && y >= top - HIT_PX && y <= bottom + HIT_PX) return 0;
+      // The level lines are drawn content too; the shaded box is not a drag target.
+      let best = HIT_PX + 1;
+      for (const [on, price] of [[cfg.poc, profile.poc], [cfg.vah, profile.vah], [cfg.val, profile.val]]) {
+        if (!on) continue;
+        const ly = this._y(price);
+        if (ly == null) continue;
+        const dist = Math.abs(y - ly);
+        if (x >= left - HIT_PX && x <= right + HIT_PX && dist <= HIT_PX && dist < best) best = dist;
+      }
+      return best <= HIT_PX ? best : null;
+    }
     const x1 = this._x(d.p1.time), y1 = this._y(d.p1.price);
     const x2 = this._x(d.p2.time), y2 = this._y(d.p2.price);
     if (y1 == null) return null;
@@ -859,6 +902,87 @@ export class DrawingLayer {
         ctx.stroke();
       }
     });
+    // TradingView's volume-profile example paints in bitmap space so the bars stay crisp on HiDPI.
+    if (typeof target.useBitmapCoordinateSpace !== 'function') return; // test doubles only implement media space
+    target.useBitmapCoordinateSpace((scope) => {
+      const list = this.pending ? [...this.items, this.pending] : this.items;
+      for (const d of list) {
+        if (d.type !== 'vprofile') continue;
+        const ctx = scope.context;
+        ctx.save();
+        try { this._drawVProfile(ctx, d, scope); } catch { /* skip a bad drawing */ }
+        ctx.restore();
+      }
+    });
+  }
+
+  /** Draws one fixed-range profile: the box, the up/down histogram and the enabled level lines. */
+  _drawVProfile(ctx, d, scope) {
+    const profile = this._vp(d), cfg = vpOf(d);
+    if (!profile) return;
+    const x1 = this._x(d.p1.time), x2 = this._x(d.p2.time);
+    if (x1 == null || x2 == null) return;
+    const left = Math.min(x1, x2), right = Math.max(x1, x2);
+    const span = Math.max(0, right - left) * (cfg.width / 100);
+    const dir = cfg.placement === 'left' ? 1 : -1;
+    const anchor = dir > 0 ? left : right;
+    const rx = scope.horizontalPixelRatio || 1, ry = scope.verticalPixelRatio || 1;
+    const paneH = this.chart.panes?.()[0]?.getHeight?.();
+    const height = (scope.bitmapSize?.height || (Number.isFinite(paneH) ? paneH * ry : 400 * ry)) / ry;
+    const box = (ax, ay, bx, by) => {
+      const px = Math.round(Math.min(ax * rx, bx * rx)), py = Math.round(Math.min(ay * ry, by * ry));
+      return [px, py, Math.max(1, Math.round(Math.max(ax * rx, bx * rx)) - px), Math.max(1, Math.round(Math.max(ay * ry, by * ry)) - py)];
+    };
+    const line = (ax, ay, bx, by) => {
+      ctx.beginPath(); ctx.moveTo(ax * rx, ay * ry); ctx.lineTo(bx * rx, by * ry); ctx.stroke();
+    };
+    const segment = (from, to, top, bottom, color, alpha) => {
+      const [px, py, w, h] = box(from, top, to, bottom);
+      ctx.fillStyle = rgba(color, alpha);
+      ctx.fillRect(px, py, w, Math.max(1, h - 1)); // a pixel of gap keeps the bins distinct
+    };
+
+    ctx.fillStyle = rgba(cfg.box, 0.08);
+    ctx.fillRect(...box(left, 0, right, height));
+
+    ctx.font = `600 ${Math.round(10 * rx)}px -apple-system, "Segoe UI", Roboto, sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = dir > 0 ? 'left' : 'right';
+    // One bar per row, scaled by the largest row: up/down splits it, total draws it whole.
+    const maxVol = profile.points.reduce((m, p) => Math.max(m, p.vol), 0);
+    if (maxVol > 0) for (const p of profile.points) {
+      const top = this._y(p.high), bottom = this._y(p.low);
+      if (top == null || bottom == null) continue;
+      const inVA = p.price >= profile.val && p.price <= profile.vah;
+      const alpha = inVA ? 0.8 : 0.55;
+      if (cfg.volume === 'updown') {
+        const wUp = (span * p.up) / maxVol, wDown = (span * p.down) / maxVol;
+        if (wUp > 0) segment(anchor, anchor + dir * wUp, top, bottom, inVA ? cfg.vaUp : cfg.up, alpha);
+        if (wDown > 0) segment(anchor + dir * wUp, anchor + dir * (wUp + wDown), top, bottom, inVA ? cfg.vaDown : cfg.down, alpha);
+      } else {
+        const w = (span * p.vol) / maxVol;
+        if (w > 0) segment(anchor, anchor + dir * w, top, bottom, cfg.up, alpha);
+      }
+    }
+
+    const levels = [
+      [cfg.poc, profile.poc, cfg.pocColor, t('draw.vp.poc')],
+      [cfg.vah, profile.vah, cfg.vahColor, t('draw.vp.vah')],
+      [cfg.val, profile.val, cfg.valColor, t('draw.vp.val')],
+    ];
+    ctx.lineWidth = 1;
+    for (const [on, price, color, label] of levels) {
+      if (!on) continue;
+      const y = this._y(price);
+      if (y == null) continue;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.setLineDash([4 * rx, 3 * rx]);
+      line(left, y, right, y);
+      ctx.setLineDash([]);
+      // Labels go on the open side, opposite the bars: placement Left → right of the box, Right → left.
+      ctx.fillText(`${label} ${this.formatPrice(price)}`, dir > 0 ? right + 5 * rx : left - 5 * rx, y * ry);
+    }
   }
 
   /** A Fib's options, the span of its lines on screen, and each enabled level with its price and y. */
@@ -948,6 +1072,10 @@ export class DrawingLayer {
   }
 
   _drawItem(ctx, d, size, active) {
+    if (d.type === 'vprofile') { // the histogram itself is painted in bitmap space in _draw
+      if (active) for (const [, hx, hy] of this._handles(d)) this._handle(ctx, hx, hy, d.color);
+      return;
+    }
     const x1 = this._x(d.p1.time), y1 = this._y(d.p1.price);
     const x2 = this._x(d.p2.time), y2 = this._y(d.p2.price);
     if (y1 == null) return;

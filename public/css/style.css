@@ -793,6 +793,8 @@ body.popout .hide-popout { display: none; }
   position: fixed; z-index: 30; width: 280px; padding: 14px; max-height: 80vh; overflow-y: auto;
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
 }
+.vp-panel { width: 300px; }
+.vp-line { display: inline-flex; align-items: center; gap: 8px; }
 .pop-title { font-weight: 600; color: var(--text-strong); margin-bottom: 10px; }
 .pop-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .pop-field input[type="number"], .pop-field input[type="text"], .pop-field select {

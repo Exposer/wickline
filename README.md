@@ -151,6 +151,7 @@ A free, open-source charting platform.
   - **Levels:** horizontal line, horizontal ray, vertical line, anchored VWAP (the volume-weighted average price from the bar you click on).
   - **Shapes & text:** rectangle, parallel channel, text.
   - **Arrow symbols:** up and down arrows with an optional label (a count, a note…) and an adjustable size; the label and the arrow scale together.
+  - **Volume:** fixed-range volume profile — click the start and end bars to see volume by price, with POC and the value area (VAH/VAL). It stays anchored to that range and recalculates if you drag either end. Its gear sets placement (bars grow left or right), width (% of the box), row layout (a fixed number of rows, or ticks per row), volume type (up/down or total), how a bar's volume spreads across rows (uniform, or a normal curve centred in the bar), value-area volume %, the up/down and value-area colors, and which of VAH, VAL, POC to show — each level has its own line-color picker.
   - **Analysis:** Fibonacci retracement, measure, long position, short position (click the entry, then the target; or click twice in one spot for a ready-made one).
 - **Editing:** drag drawings and their handles. Change colors from the drawing's toolbar, and hide the labels of a position or anchored VWAP there too. Duplicate a drawing (`Ctrl+D`), or lock it so it can't be dragged by accident (it can still be edited and deleted).
 - **Style templates:** the bookmark button in a drawing's toolbar saves its look (color, line style, thickness, Fib levels) under a name for that tool, and applies a saved one to the selected drawing. **Use for new drawings** makes it the look every new drawing of that tool starts with; **Reset default** goes back to the standard look.
@@ -309,6 +310,7 @@ A static site can also skip the key by pointing at someone's running server unde
 | `Alt+T` · `Alt+H` · `Alt+V` | Trend line · horizontal line · vertical line |
 | `Alt+R` · `Alt+C` · `Alt+X` | Rectangle · parallel channel · text |
 | `Alt+F` · `Alt+M` · `Alt+W` | Fib retracement · measure · anchored VWAP |
+| `Alt+P` | Fixed-range volume profile |
 | `Alt+↑` · `Alt+↓` | Arrow up · arrow down (type its label right after placing it) |
 | `Shift` (while drawing) | Snap the line you are placing or dragging to 0° |
 | `Alt+Enter` | Maximize / restore the active chart |
@@ -512,6 +514,7 @@ Web app (public/, plain static files), in the window or any browser:
 | `lib/tz.mjs`, `lib/clean-bars.mjs`, `lib/search-aliases.mjs` | Each bar at its own day's exchange offset (daylight saving); cleaning Yahoo's bars (bad prints, forex closes and one-price minutes, stale histories); extra search answers (XAUUSD → gold futures). |
 | `public/js/point-editor.js`, `favorite-tools.js` | A drawing's exact prices, dates and label; favorite drawing tools and their floating bar. |
 | `public/js/drawings.js`, `primitives.js` | Drawing tools, shaded bands and the countdown, drawn through the chart library's plugin API. |
+| `public/js/volume-profile.js` | Fixed-range volume profile: volume by price bucket, point of control and the 70% value area (pure, unit-tested). |
 | `public/js/markets.js`, `market-browser.js`, `quote-list.js`, `watchlist.js`, `alerts.js`, `search.js` | Markets catalog, the fast-scrolling markets list, the watchlist (its order and sections), alerts, symbol search. |
 | `public/js/screener.js`, `heatmap.js`, `news.js` | The Screener, Heatmap (a squarified treemap) and News panels. |
 | `public/js/cryptocap.js`, `lib/cryptocap.mjs` | Crypto market cap and dominance (`CRYPTOCAP:` symbols): the chart feed, search rows and watchlist quotes; on the server, CoinMarketCap's daily data kept on disk and the indices built from it (pure parts unit-tested). |
@@ -552,7 +555,6 @@ Charts are rendered with [TradingView Lightweight Charts™](https://www.trading
 
 ## Roadmap ideas
 
-- Volume profile and anchored VWAP
 - Order flow for crypto (footprint charts, order book depth)
 - Alerts on indicator values and script conditions
 - More drawing tools (Fibonacci extensions, pitchfork, brush)
