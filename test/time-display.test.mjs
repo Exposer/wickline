@@ -6,7 +6,7 @@ const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 globalThis.window = new EventTarget();
 
-const { chosenZone, appZone, instantText, clockSeconds, tickText, crosshairText, utcSuffix } = await import('../public/js/time-display.js');
+const { chosenZone, appZone, instantText, clockSeconds, chartSeconds, tickText, crosshairText, utcSuffix } = await import('../public/js/time-display.js');
 
 let failed = 0;
 const test = (name, fn) => {
@@ -78,6 +78,21 @@ test('a 24/7 symbol switches DST at the transition hour, not UTC midnight', () =
   assert.equal(clockSeconds(btc, at(2026, 11, 1, 0, 0), 'America/New_York', false), at(2026, 10, 31, 20, 0));
   assert.equal(clockSeconds(btc, at(2026, 11, 1, 5, 0), 'America/New_York', false), at(2026, 11, 1, 1, 0));
   assert.equal(clockSeconds(btc, at(2026, 11, 1, 6, 0), 'America/New_York', false), at(2026, 11, 1, 1, 0));
+});
+
+test('chartSeconds is the inverse of clockSeconds for stocks, crypto, exchange time and daily bars', () => {
+  const summer = at(2026, 7, 1, 9, 30);
+  const madridSummer = clockSeconds(ny, summer, 'Europe/Madrid', false);
+  assert.equal(chartSeconds(ny, madridSummer, 'Europe/Madrid', false), summer);
+  const winter = at(2026, 11, 2, 9, 30);
+  const madridWinter = clockSeconds(ny, winter, 'Europe/Madrid', false);
+  assert.equal(chartSeconds(ny, madridWinter, 'Europe/Madrid', false), winter);
+  const crypto = { exchangeTz: null, tzOffset: 7200 };
+  const cryptoBar = at(2026, 7, 1, 15, 30);
+  const utcBar = clockSeconds(crypto, cryptoBar, 'utc', false);
+  assert.equal(chartSeconds(crypto, utcBar, 'utc', false), cryptoBar);
+  assert.equal(chartSeconds(ny, summer, null, false), summer);
+  assert.equal(chartSeconds(ny, at(2026, 7, 1, 0, 0), 'Europe/Madrid', true), at(2026, 7, 1, 0, 0));
 });
 
 test('exchange time and daily bars are left untouched', () => {

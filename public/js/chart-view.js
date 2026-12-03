@@ -24,7 +24,7 @@ import { createTemplates, drawingStyleOf, stylePatch } from './templates.js';
 import { savedListHtml, bindSavedList, openPopover, closePopover, popoverOpen } from './saved-list.js';
 import { askConfirm } from './confirm-dialog.js';
 import { startDownload, whenDownloaded, formatBytes } from './history.js';
-import { chosenZone, clockSeconds, crosshairText, tickText } from './time-display.js';
+import { chosenZone, clockSeconds, chartSeconds, crosshairText, tickText } from './time-display.js';
 
 const DAY = 86400;
 const FLUSH_MS = 100;        // live redraws at most ~10 times per second per chart
@@ -779,6 +779,8 @@ export class ChartView {
       daily: this.tf.daily,
       precision: this.meta?.precision ?? 2,
       decimalComma: (1.5).toLocaleString(locale).includes(','),
+      toDisplay: (t) => clockSeconds(this.meta, t, this.tzZone, this.tf.daily),
+      fromDisplay: (t) => chartSeconds(this.meta, t, this.tzZone, this.tf.daily),
       onChange: (patch) => this.drawings.updateSelected(patch),
     });
   }
@@ -2053,7 +2055,8 @@ export class ChartView {
     this.q('.rp-banner').hidden = false;
     this.q('.rp-pick').hidden = false;
     this.q('.replay-bar').hidden = true;
-    this.q('.rp-date').value = new Date(this.bars[Math.max(0, this.bars.length - 100)].time * 1000).toISOString().slice(0, 16);
+    const startT = clockSeconds(this.meta, this.bars[Math.max(0, this.bars.length - 100)].time, this.tzZone, this.tf.daily);
+    this.q('.rp-date').value = new Date(startT * 1000).toISOString().slice(0, 16);
     this.movePick(null);
     this.hooks.onReplay?.(this, 'pick');
     return true;
@@ -2098,9 +2101,10 @@ export class ChartView {
 
   /** Starts at a date (loading older history when it's further back than the chart has). */
   async replayToDate(value) {
-    // The box shows chart time (exchange time for stocks), the same as the time axis.
-    const target = value ? Date.parse(`${value}:00Z`) / 1000 : NaN;
-    if (!Number.isFinite(target)) return;
+    // The box uses the same clock as the time axis.
+    const raw = value ? Date.parse(`${value}:00Z`) / 1000 : NaN;
+    if (!Number.isFinite(raw)) return;
+    const target = chartSeconds(this.meta, raw, this.tzZone, this.tf.daily);
     const gen = this.loadGen;
     const from = target - 300 * this.tf.sec; // some history before the replay's start
     // Further back than the chart: with downloaded history, play from a window around the date (only

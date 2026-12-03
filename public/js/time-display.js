@@ -34,6 +34,13 @@ export function clockSeconds(meta, t, zone, daily) {
   return utc + offsetAt(zone, utc, 0);
 }
 
+/** The inverse of clockSeconds: a wall-clock time in `zone` back to the chart's clock, in seconds. */
+export function chartSeconds(meta, t, zone, daily) {
+  if (!zone || daily) return t;
+  const utc = chartToUtc(zone === 'utc' ? 'UTC' : zone, t, 0);
+  return utc + offsetAt(meta?.exchangeTz ?? null, utc, meta?.tzOffset || 0);
+}
+
 const fmts = new Map();
 function fmt(key, locale, opts) {
   let f = fmts.get(key);
