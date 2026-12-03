@@ -66,6 +66,20 @@ test('the same instant lines up on a stock and on a crypto pair', () => {
   assert.equal(clockSeconds({ tzOffset: 3 * 3600 }, crypto, 'Europe/Madrid', false), at(2026, 7, 1, 15, 30));
 });
 
+test('a 24/7 symbol switches DST at the transition hour, not UTC midnight', () => {
+  const btc = { exchangeTz: null, tzOffset: 0 };
+  // 2026-03-08 spring forward in America/New_York at 07:00 UTC
+  assert.equal(clockSeconds(btc, at(2026, 3, 7, 23, 0), 'America/New_York', false), at(2026, 3, 7, 18, 0));
+  assert.equal(clockSeconds(btc, at(2026, 3, 8, 0, 0), 'America/New_York', false), at(2026, 3, 7, 19, 0));
+  assert.equal(clockSeconds(btc, at(2026, 3, 8, 6, 0), 'America/New_York', false), at(2026, 3, 8, 1, 0));
+  assert.equal(clockSeconds(btc, at(2026, 3, 8, 7, 0), 'America/New_York', false), at(2026, 3, 8, 3, 0));
+  // 2026-11-01 fall back in America/New_York at 06:00 UTC
+  assert.equal(clockSeconds(btc, at(2026, 10, 31, 23, 0), 'America/New_York', false), at(2026, 10, 31, 19, 0));
+  assert.equal(clockSeconds(btc, at(2026, 11, 1, 0, 0), 'America/New_York', false), at(2026, 10, 31, 20, 0));
+  assert.equal(clockSeconds(btc, at(2026, 11, 1, 5, 0), 'America/New_York', false), at(2026, 11, 1, 1, 0));
+  assert.equal(clockSeconds(btc, at(2026, 11, 1, 6, 0), 'America/New_York', false), at(2026, 11, 1, 1, 0));
+});
+
 test('exchange time and daily bars are left untouched', () => {
   const t = at(2026, 7, 1, 9, 30);
   assert.equal(clockSeconds(ny, t, null, false), t);

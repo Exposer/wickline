@@ -1,26 +1,51 @@
-// Time-zone offsets for the bars of an exchange, day by day. Charts show an exchange's own clock
-// (9:30 is the New York open in summer and in winter), so a bar's offset is the one of its own
-// day, not today's: with today's, a summer bar seen in winter is an hour off.
-// The page and the server share this file (server.mjs imports ./public/js/ the same way).
+// Time-zone offsets for the bars of an exchange, at each bar's own instant. Charts show an
+// exchange's own clock (9:30 is the New York open in summer and in winter), so a bar's offset
+// is the one of its own instant, not today's: with today's, a summer bar seen in winter is an
+// hour off. The page and the server share this file (server.mjs imports ./public/js/ the same way).
 
-const cache = new Map();
+const fmts = new Map();
+const dayCache = new Map();
 
-/** The UTC offset (seconds) of time zone tz (e.g. 'America/New_York') on the UTC day holding t; null if tz is unknown. */
+function formatter(tz) {
+  if (!tz) return null;
+  if (fmts.has(tz)) return fmts.get(tz);
+  let f = null;
+  try {
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23',
+      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+    });
+  } catch { /* not a time zone this system knows */ }
+  if (fmts.size > 200) fmts.clear();
+  fmts.set(tz, f);
+  return f;
+}
+
+function rawOffset(f, t) {
+  const s = Math.floor(t);
+  const parts = f.formatToParts(new Date(s * 1000));
+  const v = Object.fromEntries(parts.map((p) => [p.type, +p.value]));
+  return Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute, v.second) / 1000 - s;
+}
+
+/** The UTC offset (seconds) of time zone tz (e.g. 'America/New_York') at instant t; null if tz is unknown. */
 export function tzOffset(tz, t) {
+  if (!Number.isFinite(t) || Math.abs(t) > 8e12) return null;
+  const f = formatter(tz);
+  if (!f) return null;
   const day = Math.floor(t / 86400);
   const id = `${tz}|${day}`;
-  if (cache.has(id)) return cache.get(id);
-  let off = null;
-  try {
-    const noon = day * 86400 + 12 * 3600;
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
-      .formatToParts(new Date(noon * 1000));
-    const v = Object.fromEntries(parts.map((p) => [p.type, +p.value]));
-    off = Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute) / 1000 - noon;
-  } catch { /* not a time zone this system knows */ }
-  if (cache.size > 20000) cache.clear();
-  cache.set(id, off);
-  return off;
+  if (dayCache.has(id)) {
+    const cached = dayCache.get(id);
+    return cached === null ? rawOffset(f, t) : cached;
+  }
+  const start = day * 86400;
+  const offStart = rawOffset(f, start);
+  const offEnd = rawOffset(f, start + 86399);
+  const same = offStart === offEnd;
+  if (dayCache.size > 20000) dayCache.clear();
+  dayCache.set(id, same ? offStart : null);
+  return same ? offStart : rawOffset(f, t);
 }
 
 /** A bar's offset: its exchange's on that day, or `fallback` (today's) when the time zone isn't known. */

@@ -18,9 +18,11 @@ test('offsets are seconds, local minus UTC', () => {
   assert.equal(tzOffset('Europe/Madrid', at(2024, 7, 15)), 7200);
 });
 
-test('an unknown zone is null, and offsetAt falls back', () => {
+test('an unknown zone or non-finite time is null, and offsetAt falls back', () => {
   assert.equal(tzOffset('Mars/Olympus', at(2024, 7, 15)), null);
+  assert.equal(tzOffset('America/New_York', NaN), null);
   assert.equal(offsetAt('Mars/Olympus', at(2024, 7, 15), -18000), -18000);
+  assert.equal(offsetAt('America/New_York', NaN, -18000), -18000);
   assert.equal(offsetAt(null, at(2024, 7, 15), 28800), 28800);
 });
 
@@ -30,6 +32,20 @@ test("a bar's offset is the one of its own day", () => {
   assert.equal(tzOffset('America/New_York', at(2024, 3, 10)), -14400);
   assert.equal(tzOffset('Europe/Madrid', at(2024, 3, 30)), 3600);
   assert.equal(tzOffset('Europe/Madrid', at(2024, 3, 31)), 7200);
+});
+
+test("a bar's offset changes at the DST transition instant, not UTC midnight", () => {
+  // US spring forward on 2026-03-08 at 07:00 UTC (02:00 EST -> 03:00 EDT).
+  assert.equal(tzOffset('America/New_York', at(2026, 3, 8, 0, 0)), -18000);
+  assert.equal(tzOffset('America/New_York', at(2026, 3, 8, 6, 0)), -18000);
+  assert.equal(tzOffset('America/New_York', at(2026, 3, 8, 7, 0)), -14400);
+  // US fall back on 2026-11-01 at 06:00 UTC (02:00 EDT -> 01:00 EST).
+  assert.equal(tzOffset('America/New_York', at(2026, 11, 1, 0, 0)), -14400);
+  assert.equal(tzOffset('America/New_York', at(2026, 11, 1, 5, 0)), -14400);
+  assert.equal(tzOffset('America/New_York', at(2026, 11, 1, 6, 0)), -18000);
+  // EU spring forward on 2024-03-31 at 01:00 UTC.
+  assert.equal(tzOffset('Europe/Madrid', at(2024, 3, 31, 0, 30)), 3600);
+  assert.equal(tzOffset('Europe/Madrid', at(2024, 3, 31, 1, 0)), 7200);
 });
 
 test('chart time comes back to its instant through a DST change, in both directions', () => {
