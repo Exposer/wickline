@@ -1,7 +1,9 @@
 // Drawing tools: Shift snaps lines to horizontal (0°) while placing or dragging, and the magnet
 // snaps drawing points to a bar's open, high, low or close. Run: node test/drawings.test.mjs
 import assert from 'node:assert/strict';
-import { DrawingLayer, MAGNET_MODES, SYMBOL_SIZE, TOOLS, anchoredVwap, isSymbol } from '../public/js/drawings.js';
+import { DrawingLayer, MAGNET_MODES, SYMBOL_SIZE, TOOLS, anchoredVwap, anchoredVwapDeviation, isSymbol } from '../public/js/drawings.js';
+import { avwapOf, AVWAP_DEFAULTS } from '../public/js/avwap-settings.js';
+import { vwapBands } from '../public/js/indicators.js';
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log(`  ok ${name}`); };
@@ -245,6 +247,49 @@ ok('anchored VWAP: volume-weighted typical price from the anchor on; equal weigh
   assert.deepEqual(anchoredVwap(bars, 5), []);
 });
 
+ok('anchored VWAP deviation is volume-weighted, non-negative and guards zero volume', () => {
+  const bars = [
+    { time: 0, high: 12, low: 8, close: 10, volume: 100 },
+    { time: 1, high: 24, low: 18, close: 21, volume: 300 },
+    { time: 2, high: 30, low: 30, close: 30, volume: 0 },
+  ];
+  const { values, dev } = anchoredVwapDeviation(bars, 0);
+  assert.deepEqual(values, anchoredVwap(bars, 0), 'mean is unchanged');
+  assert.ok(dev.every((v) => Number.isFinite(v) && v >= 0), 'finite, non-negative deviations');
+  assert.ok(dev[1] > dev[0], 'the wider second bar widened the distribution');
+  assert.equal(dev.length, bars.length, 'one deviation per bar from the anchor');
+
+  const none = anchoredVwapDeviation(bars.map((b) => ({ ...b, volume: 0 })), 0);
+  assert.deepEqual(none.values, anchoredVwap(bars.map((b) => ({ ...b, volume: 0 })), 0));
+  assert.equal(none.dev.length, 3, 'one deviation per bar, no NaN');
+  assert.equal(none.dev[0], 0, 'no spread at the anchor');
+  assert.ok(none.dev.every((v) => Number.isFinite(v) && v >= 0));
+  assert.ok(none.dev[2] > none.dev[1], 'equal unit weights still widen as bars arrive');
+  assert.deepEqual(anchoredVwapDeviation(bars, 5), { values: [], dev: [] });
+});
+
+ok('anchored deviation matches vwapBands for a single-day series', () => {
+  const bars = [0, 1, 2, 3].map((i) => ({ time: i * 3600, high: 102 + i, low: 98 + i, close: 100 + i, volume: 100 + i * 50 }));
+  const { dev } = anchoredVwapDeviation(bars, 0);
+  const ref = vwapBands(bars);
+  for (let i = 0; i < bars.length; i++) assert.ok(Math.abs(dev[i] - ref.dev[i]) < 1e-9, `${i}: ${dev[i]} vs ${ref.dev[i]}`);
+});
+
+ok('AVWAP settings default to no bands so existing drawings are unchanged', () => {
+  assert.deepEqual(avwapOf({}), AVWAP_DEFAULTS);
+  assert.deepEqual(avwapOf({ avwap: { multiples: [1] } }).multiples, [1]);
+});
+
+ok('AVWAP settings normalise multiples, colours and fill', () => {
+  const cfg = avwapOf({ avwap: {
+    multiples: [3, 1, 2, 2, 9, '1'], color: 'red', fill: 'yes',
+  } });
+  assert.deepEqual(cfg.multiples, [1, 2, 3], 'deduped, filtered and sorted');
+  assert.equal(cfg.color, AVWAP_DEFAULTS.color, 'bad colour falls back');
+  assert.equal(cfg.fill, true, 'bad fill falls back');
+  assert.equal(avwapOf({ avwap: { color: '#aBcDeF', fill: false } }).color, '#aBcDeF');
+});
+
 ok('anchored VWAP drawing: one click anchors it at that bar; it can be picked up on its line, not off it', () => {
   const l = makeLayer(); // every bar's typical price: (60 + 40 + 55) / 3
   l.setTool('avwap');
@@ -263,6 +308,76 @@ ok('anchored VWAP drawing: one click anchors it at that bar; it can be picked up
   const [[name, hx, hy]] = l._handles(d);
   assert.deepEqual([name, hx, Math.round(hy)], ['p1', 300, Math.round(y)]);
   assert.ok(!Object.keys(d).some((k) => k.startsWith('_vwap')), 'the cache is not saved with the drawing');
+});
+
+ok('AVWAP band arrays are cached by settings and anchor, and legacy drawings have none', () => {
+  const l = makeLayer();
+  l.setTool('avwap');
+  l.handleClick({ point: { x: 300, y: 200 } });
+  const d = l.items.at(-1);
+  assert.deepEqual(l._vwap(d).bands, {}, 'no bands by default');
+  d.avwap = { multiples: [1, 2] };
+  const a = l._vwap(d);
+  assert.ok(a.bands[1] && a.bands[2] && !a.bands[3]);
+  assert.equal(a.bands[1].upper.length, a.values.length);
+  for (let i = 0; i < a.values.length; i++) {
+    assert.ok(Math.abs(a.bands[1].upper[i] - (a.values[i] + a.dev[i])) < 1e-9);
+    assert.ok(Math.abs(a.bands[1].lower[i] - (a.values[i] - a.dev[i])) < 1e-9);
+  }
+  d.avwap = { multiples: [3] };
+  assert.ok(l._vwap(d).bands[3], 'changing settings invalidates the cache');
+  d.avwap = { multiples: [3] };
+  l.setBars(l.bars.slice(1));
+  assert.equal(l._vwap(d).from, 29, 'new bars still invalidate the cache');
+});
+
+ok('a tick that mutates bars in place still invalidates the AVWAP band cache', () => {
+  const l = makeLayer();
+  const last = l.bars[l.bars.length - 1];
+  last.high = 100; // give the last bar a different typical price so volume can affect dev
+  l.setTool('avwap');
+  l.handleClick({ point: { x: 300, y: 200 } });
+  const d = l.items.at(-1);
+  d.avwap = { multiples: [1] };
+  const before = l._vwap(d).bands[1].upper.slice();
+  const close = last.close;
+  last.volume = 999999;
+  assert.equal(last.close, close, 'the close is unchanged');
+  l.setBars(l.bars); // same array identity, same first/last time, same last close
+  const after = l._vwap(d).bands[1].upper;
+  assert.notDeepEqual(after, before, 'volume alone invalidates the cached bands');
+});
+
+ok('AVWAP bands paint only enabled multiples and do not become hit targets', () => {
+  const l = makeLayer();
+  l.setTool('avwap');
+  l.handleClick({ point: { x: 300, y: 200 } });
+  const d = l.items.at(-1);
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  d.avwap = { multiples: [1, 3], color: '#123456', fill: true };
+  d.labels = false; // avoid the VWAP label's background fill skewing the fill count
+  const { ctx, calls } = recorder();
+  l._drawItem(ctx, d, { width: 800, height: 400 }, false);
+  const fills = calls.filter((c) => c[0] === 'fill').length;
+  const strokeStyles = calls.filter((c) => c[0] === 'set' && c[1] === 'strokeStyle');
+  assert.equal(fills, 2, 'one fill per enabled multiple');
+  assert.equal(strokeStyles.length, 3, 'global style plus one per enabled multiple');
+  assert.ok(strokeStyles.some((c) => c[2] === 'rgba(18,52,86,0.75)'), 'multiple 1 line alpha used');
+  assert.ok(strokeStyles.some((c) => c[2] === 'rgba(18,52,86,0.4)'), 'multiple 3 line alpha used');
+  assert.ok(calls.some((c) => c[0] === 'set' && String(c[2]).includes('18,52,86')), 'band colour used');
+  assert.ok(calls.some((c) => c[0] === 'save') && calls.some((c) => c[0] === 'restore'), 'canvas state restored');
+  const lastRestore = calls.findLastIndex((c) => c[0] === 'restore');
+  const lastStroke = calls.findLastIndex((c) => c[0] === 'stroke');
+  assert.ok(lastRestore < lastStroke, 'restore happens before the main VWAP line is stroked');
+  assert.ok(!calls.slice(lastRestore + 1, lastStroke).some((c) => c[0] === 'set' && ['strokeStyle', 'lineWidth', 'setLineDash'].includes(c[1])), 'no band style leaks into the main line');
+  delete d.avwap; // a drawing saved before the feature has no settings
+  const legacy = recorder();
+  l._drawItem(legacy.ctx, d, { width: 800, height: 400 }, false);
+  assert.equal(legacy.calls.filter((c) => c[0] === 'fill').length, 0, 'legacy drawings paint no bands');
+  const loose = makeLayer();
+  loose.setTool('avwap'); loose.handleClick({ point: { x: 300, y: 200 } });
+  const av = loose.items.at(-1); av.avwap = { multiples: [1] };
+  assert.equal(loose.hitTest(500, 100), null, 'the upper band is not a hit target');
 });
 
 // --- arrow symbols -------------------------------------------------------------------------

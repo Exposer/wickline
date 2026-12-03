@@ -12,6 +12,7 @@ import { PriceAxisActions } from './price-axis-actions.js';
 import { alertLineStyle, alertAtCoordinate, ALERT_LINE_ID_PREFIX } from './alert-line-style.js';
 import { applyEntryVisibility, isHidden, setHiddenFlag, syncMarkers } from './entry-visibility.js';
 import { closeFibPanel, fibPanelId, openFibPanel } from './fib-panel.js';
+import { closeAvwapPanel, openAvwapPanel, avwapPanelId } from './avwap-panel.js';
 import { closePointEditor, editablePoints, openPointEditor, pointEditorId, refreshPointEditor } from './point-editor.js';
 import { STROKE_STYLES, STROKE_TOOLS, STROKE_WIDTH, clampWidth, strokeOf } from './stroke.js';
 import { BandFill, Countdown, TradeLines } from './primitives.js';
@@ -359,6 +360,7 @@ export class ChartView {
         <button data-db="labels" class="db-labels" hidden>${ICON_LABELS}</button>
         <button data-db="edit" title="${t('draw.edit')}" aria-label="${t('draw.edit')}" hidden>${ICON_EDIT}</button>
         <button data-db="fib" title="${t('common.settings')}" aria-label="${t('common.settings')}" hidden>${ICON_GEAR}</button>
+        <button data-db="avwap" title="${t('common.settings')}" aria-label="${t('common.settings')}" hidden>${ICON_GEAR}</button>
         <button data-db="tpl" title="${t('tpl.drawButton')}" aria-label="${t('tpl.drawButton')}" aria-haspopup="dialog">${ICON_TEMPLATE}</button>
         <button data-db="duplicate" title="${t('draw.duplicate')}" aria-label="${t('draw.duplicate')}">${ICON_DUPLICATE}</button>
         <button data-db="lock" title="${t('draw.lock')}" aria-label="${t('draw.lock')}" aria-pressed="false">${ICON_UNLOCK}</button>
@@ -720,7 +722,7 @@ export class ChartView {
       if (act === 'tpl') {
         const btn = e.target.closest('[data-db="tpl"]');
         if (popoverOpen('tpl-draw') && drawTpl.view === this) closeDrawTemplates();
-        else { closeFibPanel(); closePointEditor(); drawTpl.view = this; renderDrawTemplates(btn); }
+        else { closeFibPanel(); closeAvwapPanel(); closePointEditor(); drawTpl.view = this; renderDrawTemplates(btn); }
       }
       if (act === 'lock') this.drawings.toggleLockSelected();
       if (act === 'labels') {
@@ -732,6 +734,7 @@ export class ChartView {
         if (d) this.hooks.onCreateAlert?.(this, d.p1.price);
       }
       if (act === 'fib') this.toggleFibPanel(e.target.closest('[data-db="fib"]'));
+      if (act === 'avwap') this.toggleAvwapPanel(e.target.closest('[data-db="avwap"]'));
       if (act === 'edit') this.togglePointEditor(e.target.closest('[data-db="edit"]'));
     });
     bar.querySelector('.db-text').addEventListener('input', (e) => this.drawings.updateSelected({ text: e.target.value }));
@@ -758,10 +761,22 @@ export class ChartView {
     });
   }
 
+  toggleAvwapPanel(anchor) {
+    const d = this.drawings.selected;
+    if (!d || d.type !== 'avwap') return;
+    if (avwapPanelId() === d.id) { closeAvwapPanel(); return; }
+    closeFibPanel(); closeSettings(); closeDrawTemplates();
+    openAvwapPanel(anchor, d, {
+      onChange: (avwap) => this.drawings.updateSelected({ avwap }),
+      onReset: () => this.drawings.updateSelected({ avwap: undefined }),
+    });
+  }
+
   /** Exact prices, dates and a label for the selected drawing (issue #6; point-editor.js). */
   openPointEditorFor(d, anchor) {
     if (!d || !editablePoints(d).length) return;
     closeFibPanel();
+    closeAvwapPanel();
     closeSettings();
     closeDrawTemplates();
     openPointEditor(anchor, d, {
@@ -784,6 +799,7 @@ export class ChartView {
     const bar = this.q('.draw-bar');
     bar.hidden = !d;
     if (!d || fibPanelId() !== d.id) closeFibPanel(); // the panel belongs to the Fib that was selected
+    if (!d || avwapPanelId() !== d.id) closeAvwapPanel();
     if (drawTpl.view === this && (!d || drawTpl.id !== d.id)) closeDrawTemplates(); // and the templates to that drawing
     if (!d || pointEditorId() !== d.id) closePointEditor();
     else refreshPointEditor(d); // dragged or edited: show the new values
@@ -817,6 +833,7 @@ export class ChartView {
     const labels = bar.querySelector('[data-db="labels"]');
     labels.hidden = !['long', 'short', 'avwap'].includes(d.type); // a Fib's labels are in its settings
     bar.querySelector('[data-db="fib"]').hidden = d.type !== 'fib';
+    bar.querySelector('[data-db="avwap"]').hidden = d.type !== 'avwap';
     bar.querySelector('[data-db="edit"]').hidden = !editablePoints(d).length;
     const lock = bar.querySelector('[data-db="lock"]');
     lock.classList.toggle('on', !!d.locked);
