@@ -97,6 +97,18 @@ test('axis labels for every tick type', () => {
   assert.equal(tickText(ny, t, 'Europe/Madrid', false, 3, 'de'), '15:30');
 });
 
+test('a month or year tick that lands in the previous month shows its actual date', () => {
+  const cryptoUtc2 = { exchangeTz: null, tzOffset: 7200 };
+  const jan1 = at(2026, 1, 1, 0, 0);
+  assert.equal(tickText(cryptoUtc2, jan1, 'utc', false, 0, 'en'), "31 Dec '25");
+  assert.equal(tickText(cryptoUtc2, jan1, 'utc', false, 1, 'en'), '31 Dec');
+  const btc = { exchangeTz: null, tzOffset: 0 };
+  assert.equal(tickText(btc, at(2026, 2, 1, 0, 0), 'America/New_York', false, 1, 'en'), '31 Jan');
+  // A stock's first trading day of the year (Jan 2) stays "2026" when the year didn't change.
+  assert.equal(tickText(ny, at(2026, 1, 2, 9, 30), 'Europe/Madrid', false, 0, 'en'), '2026');
+  assert.equal(tickText(ny, at(2026, 1, 2, 9, 30), 'Europe/Madrid', false, 1, 'en'), 'Jan');
+});
+
 test('a daily chart labels the session date, not a shifted one', () => {
   const day = at(2026, 7, 1, 0, 0);
   assert.equal(tickText(ny, day, 'Europe/Madrid', true, 2, 'en'), '1');

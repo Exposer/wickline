@@ -73,9 +73,22 @@ export function utcSuffix(zone, at = Date.now() / 1000) {
 
 /** A tick mark's text for the chosen clock. Types are Lightweight Charts': 0 year, 1 month, 2 day, 3 time, 4 time with seconds. */
 export function tickText(meta, t, zone, daily, type, locale) {
-  const d = new Date(clockSeconds(meta, t, zone, daily) * 1000);
-  if (type === 0) return String(d.getUTCFullYear());
-  if (type === 1) return monthShort(locale, d);
+  const shifted = clockSeconds(meta, t, zone, daily);
+  const d = new Date(shifted * 1000);
+  if (type === 0) {
+    const raw = new Date(t * 1000);
+    if (d.getUTCFullYear() !== raw.getUTCFullYear()) {
+      return `${d.getUTCDate()} ${monthShort(locale, d)} '${String(d.getUTCFullYear()).slice(-2)}`;
+    }
+    return String(d.getUTCFullYear());
+  }
+  if (type === 1) {
+    const raw = new Date(t * 1000);
+    if (d.getUTCMonth() !== raw.getUTCMonth() || d.getUTCFullYear() !== raw.getUTCFullYear()) {
+      return `${d.getUTCDate()} ${monthShort(locale, d)}`;
+    }
+    return monthShort(locale, d);
+  }
   if (type === 2) return String(d.getUTCDate());
   return clock(locale, d, type === 4);
 }
