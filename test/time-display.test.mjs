@@ -6,7 +6,7 @@ const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 globalThis.window = new EventTarget();
 
-const { chosenZone, clockSeconds, tickText, crosshairText, utcSuffix } = await import('../public/js/time-display.js');
+const { chosenZone, appZone, instantText, clockSeconds, tickText, crosshairText, utcSuffix } = await import('../public/js/time-display.js');
 
 let failed = 0;
 const test = (name, fn) => {
@@ -28,6 +28,27 @@ test('the setting picks the clock; exchange is no clock at all', () => {
   assert.equal(chosenZone(), null, 'an unknown zone falls back to exchange time');
   pick('local');
   assert.equal(chosenZone(), Intl.DateTimeFormat().resolvedOptions().timeZone || null);
+});
+
+test('global clocks use the chosen zone; exchange time keeps the computer\'s clock', () => {
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  pick('exchange');
+  assert.equal(appZone(), local);
+  pick('local');
+  assert.equal(appZone(), local);
+  pick('utc');
+  assert.equal(appZone(), 'UTC');
+  pick('Europe/Madrid');
+  assert.equal(appZone(), 'Europe/Madrid');
+  pick('Mars/Olympus');
+  assert.equal(appZone(), local);
+});
+
+test('an instant printed in the app clock follows the zone, with or without seconds', () => {
+  const ms = Date.UTC(2026, 6, 1, 13, 5, 9);
+  assert.equal(instantText(ms, 'America/New_York', 'en-GB'), '09:05');
+  assert.equal(instantText(ms, 'Europe/Madrid', 'en-GB', true), '15:05:09');
+  assert.equal(instantText(ms, 'UTC', 'en-GB', true), '13:05:09');
 });
 
 test('a New York summer bar read in Madrid is 15:30, in winter and in summer', () => {

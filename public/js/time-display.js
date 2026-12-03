@@ -14,6 +14,19 @@ export function chosenZone() {
   return zone && tzOffset(zone, Date.now() / 1000) != null ? zone : null;
 }
 
+/** The zone the app's global clocks print: the chosen one, or the computer's for exchange time. */
+export function appZone() {
+  const zone = chosenZone();
+  return zone === 'utc' ? 'UTC' : zone ?? localZone() ?? 'UTC';
+}
+
+/** An instant (ms since epoch) as a clock time in `zone`: "18:16" or "18:16:04". */
+export function instantText(ms, zone, locale, seconds = false) {
+  return new Date(ms).toLocaleTimeString(locale, {
+    hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), timeZone: zone,
+  });
+}
+
 /** A chart time as the wall clock of `zone`, in seconds. Daily bars keep their session date. */
 export function clockSeconds(meta, t, zone, daily) {
   if (!zone || daily) return t;
