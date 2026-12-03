@@ -34,8 +34,15 @@ export function clockSeconds(meta, t, zone, daily) {
   return utc + offsetAt(zone, utc, 0);
 }
 
-const monthShort = (locale, d) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', month: 'short' }).format(d);
-const clock = (locale, d, seconds) => new Intl.DateTimeFormat(locale, {
+const fmts = new Map();
+function fmt(key, locale, opts) {
+  let f = fmts.get(key);
+  if (!f) { f = new Intl.DateTimeFormat(locale, opts); fmts.set(key, f); }
+  return f;
+}
+
+const monthShort = (locale, d) => fmt(`${locale}|m`, locale, { timeZone: 'UTC', month: 'short' }).format(d);
+const clock = (locale, d, seconds) => fmt(`${locale}|${seconds ? 'hms' : 'hm'}`, locale, {
   timeZone: 'UTC', hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), hourCycle: 'h23',
 }).format(d);
 
