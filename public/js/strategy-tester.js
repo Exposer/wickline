@@ -528,8 +528,10 @@ export class StrategyTester {
     if (!entry?.report) return;
     // Every field quoted; script text that a spreadsheet would run as a formula is kept as text (csv.js).
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([tradesCsv(entry.report.trades,
-      TZ ? entry.times.map((t) => clockSeconds(this.view?.meta, t, TZ, this.view?.tf.daily)) : entry.times)], { type: 'text/csv' }));
+    const daily = this.view?.tf.daily;
+    const zone = !daily && TZ ? (TZ === 'utc' ? 'UTC' : TZ) : (this.view?.meta?.exchangeTz || 'UTC');
+    const times = TZ ? entry.times.map((t) => clockSeconds(this.view?.meta, t, TZ, daily)) : entry.times;
+    a.href = URL.createObjectURL(new Blob([tradesCsv(entry.report.trades, times, zone)], { type: 'text/csv' }));
     // An ASCII file name; a name with no Latin letters or digits (a translated one) becomes "strategy".
     const name = entry.def.name.replace(/[^\w-]+/g, '_');
     a.download = `${/[A-Za-z0-9]/.test(name) ? name : 'strategy'}_${this.view.ticker.replace(/[^\w.-]/g, '')}_${this.view.state.tf}.csv`;

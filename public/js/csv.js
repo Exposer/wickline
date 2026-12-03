@@ -15,10 +15,11 @@ export function csvCell(v) {
 export const csvRow = (cells) => cells.map(csvCell).join(',');
 
 /** The closed trades of a backtest report as CSV. `times` maps bar indexes to Unix seconds. */
-export function tradesCsv(trades, times) {
+export function tradesCsv(trades, times, zone) {
   const iso = (x) => (Number.isFinite(x) ? new Date(x * 1000).toISOString().replace('.000Z', '') : '');
   const fixed = (v) => (Number.isFinite(v) ? Number(v.toFixed(4)) : null);
-  const head = ['#', 'type', 'signal', 'entry_time', 'entry_price', 'exit_reason', 'exit_time', 'exit_price', 'qty', 'pnl', 'pnl_pct', 'runup', 'drawdown', 'bars'];
+  const suf = zone ? ` (${zone})` : '';
+  const head = ['#', 'type', 'signal', `entry_time${suf}`, 'entry_price', 'exit_reason', `exit_time${suf}`, 'exit_price', 'qty', 'pnl', 'pnl_pct', 'runup', 'drawdown', 'bars'];
   const rows = trades.map((tr, k) => [k + 1, tr.side, tr.id, iso(times[tr.entryIndex]), tr.entryPrice, tr.reason,
     iso(times[tr.exitIndex]), tr.exitPrice, tr.qty, fixed(tr.pnl), fixed(tr.pnlPct), fixed(tr.runup), fixed(tr.drawdown), tr.bars]);
   return [head, ...rows].map(csvRow).join('\n');
