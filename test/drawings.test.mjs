@@ -786,6 +786,45 @@ ok('a profile is selected only on its bars, not on the shaded background', () =>
   assert.equal(l.hitTest(450, 500), null, 'left placement: the right side is background');
 });
 
+ok('volume-profile level labels are placed in bitmap space (HiDPI-correct)', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  d.vp = { placement: 'right' };
+  const left = l._x(d.p1.time);
+  const { ctx, calls } = recorder();
+  l._drawVProfile(ctx, d, { context: ctx, horizontalPixelRatio: 2, verticalPixelRatio: 2,
+    bitmapSize: { width: 1600, height: 800 } });
+  const labels = calls.filter((c) => c[0] === 'fillText').map((c) => c[2]);
+  assert.ok(labels.length === 3);
+  assert.ok(labels.every((x) => Math.abs(x - (left - 5) * 2) < 1e-6), `labels at ${labels}, expected ${(left - 5) * 2}`);
+});
+
+ok('a volume profile with no volume draws the box but no POC/VAH/VAL levels', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 0 })));
+  const { calls } = vpRects(l, d, {});
+  assert.equal(calls.filter((c) => c[0] === 'fillRect').length, 1, 'only the range box is filled');
+  assert.equal(calls.filter((c) => c[0] === 'fillText').length, 0, 'no level labels without volume');
+});
+
+ok('a past-ending profile reuses its cache on a tick; one reaching the last bar recomputes', () => {
+  const l = makeLayer();
+  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
+  l.setBars(l.bars.map((b) => ({ ...b, volume: 100 })));
+  const past = place(l, 'vprofile', { x: 100, y: 300 }, { x: 300, y: 150 }); // ends before the last bar
+  const firstPast = l._vp(past);
+  l.bars[l.bars.length - 1].volume = 999999; // a tick on the newest bar
+  l.setBars(l.bars);
+  assert.equal(l._vp(past), firstPast, 'a range ending in the past must not recompute on a tick');
+  const reaches = place(l, 'vprofile', { x: 100, y: 300 }, { x: 1000, y: 150 }); // reaches the last bar
+  const firstReach = l._vp(reaches);
+  l.bars[l.bars.length - 1].volume = 555555;
+  l.setBars(l.bars);
+  assert.notEqual(l._vp(reaches), firstReach, 'a range reaching the last bar recomputes on a tick');
+});
+
 ok('the tools are registered', () => {
   assert.equal(TOOLS.arrowUp.points, 1);
   assert.equal(TOOLS.arrowDown.points, 1);

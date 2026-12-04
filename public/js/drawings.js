@@ -541,7 +541,10 @@ export class DrawingLayer {
       ? { rowHeight: cfg.ticks * (this.tickSize || 1), tickSize: this.tickSize, valueArea: cfg.vaPercent / 100, distribution: cfg.distribution }
       : { bins: cfg.rows, tickSize: this.tickSize, valueArea: cfg.vaPercent / 100, distribution: cfg.distribution };
     const last = n ? bars[n - 1] : null;
-    const key = `${a}|${b}|${cfg.rowMode}|${cfg.rows}|${cfg.ticks}|${cfg.vaPercent}|${cfg.distribution}|${this.tickSize}|${n}|${last?.time ?? 0}|${last?.close ?? 0}|${last?.volume ?? 0}`;
+    // Only a range that reaches the newest bar is affected by a tick on it; a range ending in the
+    // past must not recompute on every tick, so the last bar is keyed only when b >= n - 1.
+    const tail = last && b >= n - 1 ? `${last.time}|${last.close}|${last.volume}` : 'past';
+    const key = `${a}|${b}|${cfg.rowMode}|${cfg.rows}|${cfg.ticks}|${cfg.vaPercent}|${cfg.distribution}|${this.tickSize}|${n}|${tail}`;
     if (d._vpKey !== key || d._vpBars !== bars) {
       const profile = volumeProfile(bars, a, b, opts);
       Object.defineProperty(d, '_vpCache', { value: profile, writable: true, configurable: true, enumerable: false });
@@ -965,11 +968,12 @@ export class DrawingLayer {
       }
     }
 
-    const levels = [
+    // Symbols without volume (forex, indices) have nothing to profile: draw the range box but no levels.
+    const levels = profile.total > 0 ? [
       [cfg.poc, profile.poc, cfg.pocColor, t('draw.vp.poc')],
       [cfg.vah, profile.vah, cfg.vahColor, t('draw.vp.vah')],
       [cfg.val, profile.val, cfg.valColor, t('draw.vp.val')],
-    ];
+    ] : [];
     ctx.lineWidth = 1;
     for (const [on, price, color, label] of levels) {
       if (!on) continue;
@@ -980,8 +984,9 @@ export class DrawingLayer {
       ctx.setLineDash([4 * rx, 3 * rx]);
       line(left, y, right, y);
       ctx.setLineDash([]);
-      // Labels go on the open side, opposite the bars: placement Left → right of the box, Right → left.
-      ctx.fillText(`${label} ${this.formatPrice(price)}`, dir > 0 ? right + 5 * rx : left - 5 * rx, y * ry);
+      // Labels go on the open side, opposite the bars. Convert to bitmap space (× pixel ratio) so
+      // they stay next to their lines at HiDPI scaling — the line() helper already scales by rx.
+      ctx.fillText(`${label} ${this.formatPrice(price)}`, dir > 0 ? (right + 5) * rx : (left - 5) * rx, y * ry);
     }
   }
 

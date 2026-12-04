@@ -843,7 +843,7 @@ export class ChartView {
       if (document.activeElement !== input) input.value = width;
     }
     bar.querySelector('[data-db="alert"]').hidden = !(d.type === 'hline' || d.type === 'hray');
-    bar.querySelector('.db-colors').hidden = ['fib', 'long', 'short', 'measure'].includes(d.type);
+    bar.querySelector('.db-colors').hidden = ['fib', 'vprofile', 'long', 'short', 'measure'].includes(d.type);
     const labels = bar.querySelector('[data-db="labels"]');
     labels.hidden = !['long', 'short', 'avwap'].includes(d.type); // a Fib's labels are in its settings
     bar.querySelector('[data-db="fib"]').hidden = !['fib', 'vprofile'].includes(d.type);

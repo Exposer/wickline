@@ -175,4 +175,16 @@ ok('normal distribution concentrates a bar volume near its midpoint and conserve
   }
 });
 
+ok('a bar with NaN high/low but real volume is skipped, not poisoning the profile', () => {
+  const bars = [
+    { time: 0, open: 10, high: 10, low: 10, close: 10, volume: 100 },
+    { time: 1, open: 20, high: NaN, low: NaN, close: 20, volume: 50 }, // bad print
+    { time: 2, open: 12, high: 12, low: 12, close: 12, volume: 30 },
+  ];
+  const p = volumeProfile(bars, 0, 2, { bins: 4 });
+  assert.ok(Number.isFinite(p.poc) && Number.isFinite(p.vah) && Number.isFinite(p.val), 'levels are finite');
+  assert.ok(p.points.every((x) => Number.isFinite(x.price) && Number.isFinite(x.vol)), 'no NaN rows');
+  assert.equal(p.total, 130, 'only the two good bars count');
+});
+
 console.log(`volume-profile: ${n} checks passed`);

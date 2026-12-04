@@ -1,6 +1,7 @@
 // Fixed-range volume profile: the pure math, shared by the drawing renderer and the tests.
-// Ported rendering follows TradingView's volume-profile plugin example; the data it needs is
-// computed here from the chart's bars (the example only draws data handed to it).
+// The renderer is modelled on the approach in TradingView's Apache-2.0 volume-profile plugin
+// example (bitmap coordinate space for crisp bars); the code here is original, and the profile
+// data is computed from the chart's bars (the example only draws data handed to it).
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -90,7 +91,7 @@ export function volumeProfile(bars, from, to, options = {}) {
   let total = 0;
   for (let i = first; i <= last; i++) {
     const b = bars[i];
-    if (!b || !Number.isFinite(b.volume) || b.volume <= 0) continue;
+    if (!b || !Number.isFinite(b.volume) || b.volume <= 0 || !Number.isFinite(b.low) || !Number.isFinite(b.high)) continue;
     const lo = Math.min(b.low, b.high), hi = Math.max(b.low, b.high);
     const side = b.close >= b.open ? 'up' : 'down';
     total += b.volume;
