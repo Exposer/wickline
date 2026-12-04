@@ -232,7 +232,7 @@ export class DrawingLayer {
     this._changed(false);
   }
 
-  setBars(bars) { this.bars = bars; this._barsGen = (this._barsGen || 0) + 1; this._request?.(); }
+  setBars(bars) { this.bars = bars; this._request?.(); }
   setTheme(theme) { this.theme = theme; this._request?.(); }
 
   setTool(tool) {
@@ -543,15 +543,16 @@ export class DrawingLayer {
 
   /**
    * An anchored VWAP's bar index, values, volume-weighted `dev` and band arrays per configured
-   * multiple (cached while the bars, settings and anchor stay the same). A bars generation is part
-   * of the key because ticks can mutate bar objects in place without changing the array identity.
+   * multiple (cached while the bars, settings and anchor stay the same). The key includes the last
+   * bar's high/low/close/volume because ticks mutate that bar in place without changing the array
+   * identity; a redraw with identical bars reuses the cache instead of recomputing from the anchor.
    */
-  _vwap(d) {
+  _vwap(d, cfg = avwapOf(d)) {
     const bars = this.bars, n = bars.length;
     const from = Math.max(0, Math.round(this.logicalFromTime(d.p1.time)));
-    const cfg = avwapOf(d);
+    const last = n ? bars[n - 1] : null;
     const settingsToken = `${cfg.multiples.join(',')}|${cfg.color}|${cfg.fill}`;
-    const key = `${from}|${n}|${n ? bars[n - 1].time : 0}|${n ? bars[n - 1].close : 0}|${n ? bars[0].time : 0}|${settingsToken}|${this._barsGen || 0}`;
+    const key = `${from}|${n}|${last ? last.time : 0}|${last ? last.close : 0}|${last ? last.high : 0}|${last ? last.low : 0}|${last ? last.volume : 0}|${n ? bars[0].time : 0}|${settingsToken}`;
     if (d._vwapKey !== key || d._vwapBars !== bars) {
       const { values, dev } = anchoredVwapDeviation(bars, from);
       const bands = {};

@@ -750,6 +750,21 @@ ok('history availability updates when switching symbol contexts and stays read-o
   assert.equal(empty._histories.size, 0, 'reading availability must not create a history');
 });
 
+ok('AVWAP bands recompute on a tick but reuse the cache when bars are unchanged', () => {
+  const l = makeLayer();
+  l.setBars(l.bars.map((b, i) => ({ ...b, volume: 100, high: 60 + (i % 3) })));
+  l.setTool('avwap');
+  l.handleClick({ point: { x: 300, y: 200 } });
+  const d = l.items.at(-1);
+  d.avwap = { multiples: [1] };
+  const first = l._vwap(d);
+  l.setBars(l.bars); // same array, nothing changed (e.g. a theme/legend redraw)
+  assert.equal(l._vwap(d), first, 'an unchanged setBars must reuse the cached bands');
+  l.bars[l.bars.length - 1].volume = 999999; // an in-place tick on the last bar
+  l.setBars(l.bars);
+  assert.notEqual(l._vwap(d), first, 'a last-bar tick must recompute');
+});
+
 ok('the tools are registered', () => {
   assert.equal(TOOLS.arrowUp.points, 1);
   assert.equal(TOOLS.arrowDown.points, 1);
