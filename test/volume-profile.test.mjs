@@ -55,9 +55,9 @@ ok('a larger value area reaches further out', () => {
   assert.ok(p.vah > 12, `vah ${p.vah}`);
 });
 
-ok('zero volume still returns finite prices and levels', () => {
+ok('zero volume still returns finite prices and levels (one unit per bar)', () => {
   const p = volumeProfile([bar(10, 0, 0), bar(20, 0, 0)], 0, 1, { bins: 5 });
-  assert.equal(p.total, 0);
+  assert.equal(p.total, 2, 'two bars counted once each');
   for (const v of [p.poc, p.val, p.vah, ...p.points.flatMap((x) => [x.price, x.vol])]) {
     assert.ok(Number.isFinite(v), `${v} is not finite`);
   }
@@ -185,6 +185,16 @@ ok('a bar with NaN high/low but real volume is skipped, not poisoning the profil
   assert.ok(Number.isFinite(p.poc) && Number.isFinite(p.vah) && Number.isFinite(p.val), 'levels are finite');
   assert.ok(p.points.every((x) => Number.isFinite(x.price) && Number.isFinite(x.vol)), 'no NaN rows');
   assert.equal(p.total, 130, 'only the two good bars count');
+});
+
+ok('without volume the profile falls back to one unit per bar, like Market Profile TPO', () => {
+  const bars = [10, 11, 12, 12].map((price, i) => ({ time: i, open: price, high: price + 1, low: price - 1,
+    close: price, volume: 0 }));
+  const p = volumeProfile(bars, 0, 3, { bins: 4 });
+  assert.equal(p.total, 4, 'one unit per bar');
+  assert.ok(p.points.every((x) => Number.isFinite(x.vol)), 'no NaN rows');
+  assert.ok(p.points.some((x) => x.vol > 0), 'rows carry the bar counts');
+  assert.ok(Number.isFinite(p.poc) && Number.isFinite(p.vah) && Number.isFinite(p.val));
 });
 
 console.log(`volume-profile: ${n} checks passed`);

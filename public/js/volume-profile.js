@@ -88,16 +88,21 @@ export function volumeProfile(bars, from, to, options = {}) {
   const width = (max - min) / bins;
   const buckets = Array.from({ length: bins }, (_, i) => ({ low: min + i * width, high: min + (i + 1) * width, vol: 0, up: 0, down: 0 }));
 
+  // Feeds for forex/indices often report volume 0. Fall back to one unit per bar (Market Profile's
+  // time-at-price idea, like anchoredVwap) so the profile is still meaningful instead of all-zero.
+  const anyVolume = bars.slice(first, last + 1).some((b) => Number.isFinite(b?.volume) && b.volume > 0);
   let total = 0;
   for (let i = first; i <= last; i++) {
     const b = bars[i];
-    if (!b || !Number.isFinite(b.volume) || b.volume <= 0 || !Number.isFinite(b.low) || !Number.isFinite(b.high)) continue;
+    if (!b || !Number.isFinite(b.low) || !Number.isFinite(b.high)) continue;
+    const w = anyVolume ? (Number.isFinite(b.volume) && b.volume > 0 ? b.volume : 0) : 1;
+    if (w <= 0) continue;
     const lo = Math.min(b.low, b.high), hi = Math.max(b.low, b.high);
     const side = b.close >= b.open ? 'up' : 'down';
-    total += b.volume;
+    total += w;
     if (hi === lo) {
       const bucket = buckets[clamp(Math.floor((lo - min) / width), 0, bins - 1)];
-      bucket.vol += b.volume; bucket[side] += b.volume;
+      bucket.vol += w; bucket[side] += w;
       continue;
     }
     for (const bucket of buckets) {
@@ -112,7 +117,7 @@ export function volumeProfile(bars, from, to, options = {}) {
         const share = (normCdf((to - mean) / sigma) - normCdf((from - mean) / sigma)) / denom;
         if (Number.isFinite(share) && share >= 0) fraction = share;
       }
-      const add = b.volume * fraction;
+      const add = w * fraction;
       bucket.vol += add; bucket[side] += add;
     }
   }

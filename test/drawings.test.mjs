@@ -800,15 +800,6 @@ ok('volume-profile level labels are placed in bitmap space (HiDPI-correct)', () 
   assert.ok(labels.every((x) => Math.abs(x - (left - 5) * 2) < 1e-6), `labels at ${labels}, expected ${(left - 5) * 2}`);
 });
 
-ok('a volume profile with no volume draws the box but no POC/VAH/VAL levels', () => {
-  const l = makeLayer();
-  const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });
-  l.setBars(l.bars.map((b) => ({ ...b, volume: 0 })));
-  const { calls } = vpRects(l, d, {});
-  assert.equal(calls.filter((c) => c[0] === 'fillRect').length, 1, 'only the range box is filled');
-  assert.equal(calls.filter((c) => c[0] === 'fillText').length, 0, 'no level labels without volume');
-});
-
 ok('a past-ending profile reuses its cache on a tick; one reaching the last bar recomputes', () => {
   const l = makeLayer();
   const d = place(l, 'vprofile', { x: 100, y: 300 }, { x: 500, y: 150 });

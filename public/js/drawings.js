@@ -968,12 +968,11 @@ export class DrawingLayer {
       }
     }
 
-    // Symbols without volume (forex, indices) have nothing to profile: draw the range box but no levels.
-    const levels = profile.total > 0 ? [
+    const levels = [
       [cfg.poc, profile.poc, cfg.pocColor, t('draw.vp.poc')],
       [cfg.vah, profile.vah, cfg.vahColor, t('draw.vp.vah')],
       [cfg.val, profile.val, cfg.valColor, t('draw.vp.val')],
-    ] : [];
+    ];
     ctx.lineWidth = 1;
     for (const [on, price, color, label] of levels) {
       if (!on) continue;
