@@ -99,7 +99,7 @@ A free, open-source charting platform.
   - A bar-close countdown.
   - Light and dark themes, with five presets (Crimson, Ember, Dusk, Signal, Ink).
   - **Every color is yours to pick:** accent, background, panels, text, chart background, grid, crosshair, up/down candles, wicks and line charts. Open the palette button in the header.
-- **Extended hours:** on intraday stock charts, pre-market and after-hours trades build candles too, with full history (the **Ext** button turns it off). Overnight trades (20:00–04:00 New York time) have no free candle history, so they show as an "Overnight" price line, as do all extended-hours trades on daily and longer charts.
+- **Extended hours:** on intraday stock charts, pre-market and after-hours trades build candles too, with full history (the **Ext** button turns it off). Overnight trades (20:00–04:00 New York time) have no free candle history, so they show as an "Overnight" price line, as do all extended-hours trades on daily and longer charts. With an Alpaca key, the **24/5** button (off by default) shows the overnight session as candles too: its history comes from Alpaca's overnight bars (15 minutes delayed, like the rest of the free plan), the newest minutes from live trades.
 
 **Indicators**
 - **100 built in, by category:**
@@ -257,7 +257,7 @@ npm start          # http://localhost:5173 — PORT=8080 HOST=0.0.0.0 npm start 
 A chart first loads a recent stretch, and you can scroll or replay further back. The older bars are downloaded and kept on your computer, so each month downloads once and then works offline.
 
 - **Crypto** (Binance and Binance Futures, charts under an hour): minute bars back to 2017 from Binance's public archive, each file checked against its published checksum. Hourly and longer charts page back through the exchange as before.
-- **US stocks and ETFs, with a free [Alpaca](https://alpaca.markets) key:** 1-minute bars back to 2016. Add the key under ⚙ (Data sources) → **Alpaca**. It's kept on your computer and sent only to Alpaca.
+- **US stocks and ETFs, with a free [Alpaca](https://alpaca.markets) key:** 1-minute bars back to 2016. Add the key under ⚙ (Data sources) → **Alpaca**. It's kept on your computer and sent only to Alpaca. With **24/5** on, the overnight session's bars (Blue Ocean, since September 2024) download too, as a small series of their own.
 - **Without a key:** Yahoo's intraday history is short (1-minute bars for about 30 days, 5- to 30-minute for 60 days, hourly for about two years). Wickline fetches all of it and keeps what it has seen, so a chart's history grows from the day you start using it. Scroll back to where it ends on a US stock and a bar offers to add the free key; once it's added, the older bars load right away.
 - **Replay far back:** a replay years back plays from a window around its date and downloads more as it goes, so only the months it reaches are needed.
 - **Backtests over a date range** (Strategy Tester → Date range) download the months they need first, showing their progress.
@@ -542,7 +542,7 @@ Charts are rendered with [TradingView Lightweight Charts™](https://www.trading
   - Prices on screen update live. % change can lag by a session; for real-time movers, use the screeners (server).
 - **When charts move:** only while their market trades.
   - Crypto trades 24/7; forex around the clock on weekdays.
-  - Stocks: intraday candles include pre-market and after-hours trades (turn off with **Ext**). Overnight trades, and extended-hours trades on daily and longer charts, show as a separate price line.
+  - Stocks: intraday candles include pre-market and after-hours trades (turn off with **Ext**). Overnight trades, and extended-hours trades on daily and longer charts, show as a separate price line (with an Alpaca key, **24/5** makes the overnight session candles too).
 - **News** comes from the outlets' public RSS feeds. Wickline shows each headline and links to the article on the outlet's site. The economic and earnings calendars come from Yahoo (unofficial, like its prices), and Fed meeting dates from the Federal Reserve's website. Yahoo's free data has no forecasts for most releases (none outside the US), so that column usually stays empty. Earnings outside the US show EPS in the company's own currency and market caps converted to dollars. A few countries' releases have no fixed day yet; those show as "TBC".
 - **Alerts** are checked while Wickline is open (the app or a browser tab). Nothing runs in the cloud.
 - **Paper trading** fills orders while Wickline is open, at the prices it receives. When the price moves past a level between two live trades, a limit order (or take profit) fills at its own price and a stop (or stop loss) fills at the next trade, like a real stop would with slippage. In a replay it walks each candle open → low → high → close for a rising candle (open → high → low → close for a falling one), and fills a gap at the open. P&L is in each market's own currency and isn't converted.
