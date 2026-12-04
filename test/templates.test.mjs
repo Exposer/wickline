@@ -98,6 +98,11 @@ ok('a drawing\'s look keeps style fields only, checked', () => {
   assert.deepEqual(cleanStyle(null), {});
   const fib = { levels: [{ value: 0.5, on: true, color: '#fff' }], fill: false };
   assert.deepEqual(drawingStyleOf({ type: 'fib', color: '#8E8A82', fib }).fib, fib);
+  const avwap = { multiples: [1, 2], color: '#123456', fill: false };
+  assert.deepEqual(drawingStyleOf({ type: 'avwap', color: '#E040FB', avwap }).avwap, avwap, 'band settings are part of the look');
+  assert.deepEqual(cleanStyle({ avwap: { multiples: [3, 9, 3], color: 'red' } }).avwap,
+    { multiples: [3], color: '#4FA3F7', fill: true }, 'saved band settings are cleaned');
+  assert.deepEqual(cleanStyle({ avwap: [1, 2] }), {}, 'a non-object avwap is dropped');
 });
 
 ok('applying a look resets what it doesn\'t set, but keeps the color', () => {
