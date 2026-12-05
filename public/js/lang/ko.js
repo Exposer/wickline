@@ -611,6 +611,7 @@ export default {
   'mk.g.us': '미국 주식',
   'mk.g.europe': '유럽 주식',
   'mk.g.asia': '아시아·태평양 주식',
+  'mk.g.india': '인도',
   'mk.g.etfs': 'ETF',
   'mk.g.forex': '외환',
   'mk.g.commodities': '원자재',

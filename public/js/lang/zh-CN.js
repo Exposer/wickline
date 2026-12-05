@@ -611,6 +611,7 @@ export default {
   'mk.g.us': '美股',
   'mk.g.europe': '欧洲股票',
   'mk.g.asia': '亚太股票',
+  'mk.g.india': '印度',
   'mk.g.etfs': 'ETF',
   'mk.g.forex': '外汇',
   'mk.g.commodities': '大宗商品',

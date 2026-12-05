@@ -611,6 +611,7 @@ export default {
   'mk.g.us': '米国株',
   'mk.g.europe': '欧州株',
   'mk.g.asia': 'アジア太平洋株',
+  'mk.g.india': 'インド',
   'mk.g.etfs': 'ETF',
   'mk.g.forex': '為替',
   'mk.g.commodities': 'コモディティ',

@@ -70,6 +70,23 @@ export const MARKET_GROUPS = [
     ]),
   },
   {
+    id: 'India', title: t('mk.g.india'),
+    items: y([
+      ['ADANIENT.NS', 'Adani Enterprises'], ['ADANIPORTS.NS', 'Adani Ports'], ['APOLLOHOSP.NS', 'Apollo Hospitals'],
+      ['ASIANPAINT.NS', 'Asian Paints'], ['AXISBANK.NS', 'Axis Bank'], ['BAJAJ-AUTO.NS', 'Bajaj Auto'], ['BAJFINANCE.NS', 'Bajaj Finance'],
+      ['BAJAJFINSV.NS', 'Bajaj Finserv'], ['BEL.NS', 'Bharat Electronics'], ['BHARTIARTL.NS', 'Bharti Airtel'], ['BSE.NS', 'BSE'], ['CIPLA.NS', 'Cipla'],
+      ['COALINDIA.NS', 'Coal India'], ['DRREDDY.NS', 'Dr. Reddy’s Laboratories'], ['EICHERMOT.NS', 'Eicher Motors'], ['ETERNAL.NS', 'Eternal (Zomato)'],
+      ['GRASIM.NS', 'Grasim Industries'], ['HCLTECH.NS', 'HCL Technologies'], ['HDFCBANK.NS', 'HDFC Bank'], ['HDFCLIFE.NS', 'HDFC Life'], ['HINDALCO.NS', 'Hindalco Industries'],
+      ['HINDUNILVR.NS', 'Hindustan Unilever'], ['ICICIBANK.NS', 'ICICI Bank'], ['INFY.NS', 'Infosys'], ['INDIGO.NS', 'InterGlobe Aviation (IndiGo)'],
+      ['ITC.NS', 'ITC'], ['JIOFIN.NS', 'Jio Financial Services'], ['JSWSTEEL.NS', 'JSW Steel'], ['KOTAKBANK.NS', 'Kotak Mahindra Bank'],
+      ['LT.NS', 'Larsen & Toubro'], ['M&M.NS', 'Mahindra & Mahindra'], ['MARUTI.NS', 'Maruti Suzuki'], ['MAXHEALTH.NS', 'Max Healthcare'],
+      ['NESTLEIND.NS', 'Nestle India'], ['NTPC.NS', 'NTPC'], ['ONGC.NS', 'ONGC'], ['POWERGRID.NS', 'Power Grid Corporation'], ['RELIANCE.NS', 'Reliance Industries'],
+      ['SBILIFE.NS', 'SBI Life Insurance'], ['SHRIRAMFIN.NS', 'Shriram Finance'], ['SBIN.NS', 'State Bank of India'], ['SUNPHARMA.NS', 'Sun Pharmaceutical'],
+      ['TCS.NS', 'Tata Consultancy Services'], ['TATACONSUM.NS', 'Tata Consumer Products'], ['TMPV.NS', 'Tata Motors Passenger Vehicles'],
+      ['TATASTEEL.NS', 'Tata Steel'], ['TECHM.NS', 'Tech Mahindra'], ['TITAN.NS', 'Titan Company'], ['TRENT.NS', 'Trent'], ['ULTRACEMCO.NS', 'UltraTech Cement'],
+    ]),
+  },
+  {
     id: 'etfs', title: t('mk.g.etfs'),
     items: y([
       ['SPY', 'S&P 500'], ['QQQ', 'Nasdaq 100'], ['IWM', 'Russell 2000'], ['DIA', 'Dow Jones'], ['VTI', 'Total US market'],

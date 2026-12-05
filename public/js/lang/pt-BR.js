@@ -611,6 +611,7 @@ export default {
   'mk.g.us': 'Ações dos EUA',
   'mk.g.europe': 'Ações europeias',
   'mk.g.asia': 'Ações da Ásia-Pacífico',
+  'mk.g.india': 'Índia',
   'mk.g.etfs': 'ETFs',
   'mk.g.forex': 'Forex',
   'mk.g.commodities': 'Commodities',
