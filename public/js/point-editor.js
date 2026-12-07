@@ -107,13 +107,14 @@ function render() {
   const { d, opts } = panel;
   const daily = opts.daily;
   const fmt = (v) => fmtPrice(v, opts);
+  const toDisplay = opts.toDisplay || ((v) => v);
   const rows = editablePoints(d).map((p) => `
     <div class="pe-point" data-key="${p.key}">
       <div class="pop-section">${esc(p.name)}</div>
       ${p.price ? `<label class="pe-field"><span>${esc(t('draw.ed.price'))}</span>
         <input type="text" inputmode="decimal" data-pe="price" value="${esc(fmt(d[p.key]?.price))}" aria-label="${esc(`${p.name}: ${t('draw.ed.price')}`)}"></label>` : ''}
       ${p.time ? `<label class="pe-field"><span>${esc(t(daily ? 'draw.ed.date' : 'draw.ed.dateTime'))}</span>
-        <input type="${daily ? 'date' : 'datetime-local'}" data-pe="time" value="${esc(timeToInput(d[p.key]?.time ?? 0, daily))}" aria-label="${esc(`${p.name}: ${t(daily ? 'draw.ed.date' : 'draw.ed.dateTime')}`)}"></label>` : ''}
+        <input type="${daily ? 'date' : 'datetime-local'}" data-pe="time" value="${esc(timeToInput(toDisplay(d[p.key]?.time ?? 0), daily))}" aria-label="${esc(`${p.name}: ${t(daily ? 'draw.ed.date' : 'draw.ed.dateTime')}`)}"></label>` : ''}
     </div>`).join('');
   const vertical = d.type === 'vline';
   const pos = ['left', 'center', 'right'].includes(d.labelPos) ? d.labelPos : labelPosDefault(d.type);
@@ -147,10 +148,13 @@ function ensurePanel() {
     if (what === 'labelPos') { panel.opts.onChange({ labelPos: input.value === labelPosDefault(panel.d.type) ? undefined : input.value }); return; }
     const key = input.closest('.pe-point')?.dataset.key;
     if (!key) return;
-    const value = what === 'price' ? parsePrice(input.value, panel.opts.decimalComma) : inputToTime(input.value, panel.opts.daily);
+    const parsed = what === 'price' ? parsePrice(input.value, panel.opts.decimalComma) : inputToTime(input.value, panel.opts.daily);
+    const fromDisplay = panel.opts.fromDisplay || ((v) => v);
+    const toDisplay = panel.opts.toDisplay || ((v) => v);
+    const value = parsed == null || what === 'price' ? parsed : fromDisplay(parsed);
     const old = panel.d[key]?.[what];
     if (value == null) { // back to the drawing's value, in place (rebuilding the panel would lose the focus)
-      if (restore) input.value = what === 'price' ? fmtPrice(old, panel.opts) : timeToInput(old ?? 0, panel.opts.daily);
+      if (restore) input.value = what === 'price' ? fmtPrice(old, panel.opts) : timeToInput(toDisplay(old ?? 0), panel.opts.daily);
       return;
     }
     if (value !== old) panel.opts.onChange(pointPatch(panel.d, key, what, value));

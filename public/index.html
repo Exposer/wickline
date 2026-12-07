@@ -403,6 +403,19 @@
       <div class="modal-head"><span data-i18n="app.set.title">Data sources</span><button class="close" aria-label="Close" data-i18n-aria-label="common.close">×</button></div>
       <form id="settings-form" class="form">
         <label><span data-i18n="app.set.language">Language</span><select id="set-lang" class="field"></select></label>
+        <label><span data-i18n="app.set.timeZone">Chart time</span><select id="set-tz" class="field">
+          <option value="exchange" data-i18n="app.set.tzExchange">Exchange time</option>
+          <option value="local" data-i18n="app.set.tzLocal">Local time</option>
+          <option value="utc" data-i18n="app.set.tzUtc">UTC</option>
+          <option value="America/New_York">New York</option>
+          <option value="America/Chicago">Chicago</option>
+          <option value="Europe/London">London</option>
+          <option value="Europe/Madrid">Madrid</option>
+          <option value="Europe/Berlin">Berlin</option>
+          <option value="Asia/Tokyo">Tokyo</option>
+          <option value="Asia/Hong_Kong">Hong Kong</option>
+          <option value="Australia/Sydney">Sydney</option>
+        </select></label>
         <div id="set-mode" class="set-mode"></div>
         <label id="set-updates-row" class="set-check" hidden><input type="checkbox" id="set-updates"><span data-i18n="app.set.updates">Tell me when a new version of Wickline is out (asks GitHub Releases now and then; nothing about you is sent)</span></label>
         <p id="set-version" class="form-note" hidden></p>

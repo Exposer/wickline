@@ -248,6 +248,7 @@ function normalizeChart(json, tfCfg) {
       precision: Number.isInteger(m.priceHint) ? m.priceHint : 2,
       price: m.regularMarketPrice,
       tzOffset: off,
+      exchangeTz: tz,
       sessionOpen: sess?.open ?? null, // seconds after midnight, chart time
     },
     bars,

@@ -83,6 +83,14 @@ test('bucket UTC resolver uses the historical offset at winter and summer starts
   }
 });
 
+test('the chart meta carries the exchange zone, and null when there is none', () => {
+  const stamps = [sec('2026-07-01T13:30:00Z')];
+  assert.equal(normalizeChart(makeJson(stamps), { spacing: 60, interval: '1m', daily: false }).meta.exchangeTz, ny);
+  const noZone = makeJson(stamps);
+  delete noZone.chart.result[0].meta.exchangeTimezoneName;
+  assert.equal(normalizeChart(noZone, { spacing: 60, interval: '1m', daily: false }).meta.exchangeTz, null);
+});
+
 test('Yahoo live trades preserve provider UTC and leave exchange-axis time unchanged', () => {
   let receive;
   const yahooLive = { subscribe: (ticker, callback) => { receive = callback; return () => {}; } };

@@ -160,6 +160,8 @@ console.log('CSV export');
   check('trade list: script text can\'t become a formula', lines[1].includes('"\'=HYPERLINK(""http://evil.example"",""x"")"') && lines[1].includes('"\'@cmd"'), lines[1]);
   check('trade list: numbers and times as before', lines[1].includes('"-1.1235"') && lines[1].includes('"2023-11-14T22:13:20"'), lines[1]);
   check('trade list: a trade with missing fields doesn\'t break the export', lines[2].startsWith('"2","","",""'), lines[2]);
+  const zoned = tradesCsv([], [], 'Europe/Madrid').split('\n')[0];
+  check('trade list: zone is named in the time column headers', zoned.includes('"entry_time (Europe/Madrid)"') && zoned.includes('"exit_time (Europe/Madrid)"'), zoned);
 }
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

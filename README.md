@@ -95,6 +95,7 @@ A free, open-source charting platform.
   - Or type a number on the chart (45, 240, 4h, 1D) and press Enter.
 - **Display:**
   - Log or percent scale.
+  - **Chart time** (⚙ → Chart time): the time axis, crosshair, replay clock and strategy tester in the exchange's own time (the default), your computer's, UTC, or a named zone, which the settings list shows with its distance from UTC. The status-bar clock and the panels' updated time follow it when you pick a zone; with exchange time they stay on the computer's clock. Daily and longer charts keep their session dates.
   - **Compare** other symbols on the same chart.
   - A bar-close countdown.
   - Light and dark themes, with five presets (Crimson, Ember, Dusk, Signal, Ink).

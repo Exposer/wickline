@@ -21,6 +21,7 @@ test('static stocks keep exchange-axis time but winter and summer UTC differ cor
   assert.deepEqual(out.bars.map(b => b.time % 86400), [34200, 34200]);
   assert.deepEqual(out.bars.map(b => b.utcTime), [sec('2026-07-01T13:30:00Z'), sec('2026-11-02T14:30:00Z')]);
   assert.equal(out.meta.tzOffset, tzOffset('America/New_York'));
+  assert.equal(out.meta.exchangeTz, 'America/New_York');
 });
 
 test('static grouped stocks resolve the bucket start, not the first trade', async t => {
@@ -36,6 +37,7 @@ test('pairs already requested in UTC never receive a stock timezone correction',
   const out = await tdBars('EURUSD=X', tfById('1m'));
   assert.equal(out.bars[0].utcTime, out.bars[0].time);
   assert.equal(out.meta.tzOffset, 0);
+  assert.equal(out.meta.exchangeTz, null);
 });
 
 test('ambiguous fall-back wall hour chooses earlier UTC deterministically', () => {

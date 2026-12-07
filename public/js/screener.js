@@ -6,6 +6,7 @@
 import { apiUrl, dataMode } from './env.js';
 import { $, esc, store, formatVolume, fixed } from './util.js';
 import { t, locale } from './i18n.js';
+import { appZone, instantText } from './time-display.js';
 import { groupName as sectorName, MARKETS as HEATMAP_MARKETS, tileCode } from './heatmap.js';
 
 /** Markets: the heatmap's stock markets ('us' is every US-listed stock; the others, a market's largest companies). */
@@ -314,7 +315,7 @@ export class Screener {
     const oldWrap = this.body.querySelector('.sc-table-wrap');
     const scroll = oldWrap?.scrollTop || 0;
     const focused = !!oldWrap && document.activeElement === oldWrap;
-    const updated = new Date(d.updated).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const updated = instantText(d.updated, appZone(), locale, true);
     const techNote = d.tech.done < d.tech.total ? ` · ${t('sc.calcTrends', { done: d.tech.done.toLocaleString(locale), total: d.tech.total.toLocaleString(locale) })}` : '';
     const count = all.length > this.shown.length
       ? `${t('sc.matchesCapped', { n: all.length.toLocaleString(locale), max: this.shown.length })} <button class="sc-stat link" data-more>${t('sc.showAll')}</button>`
