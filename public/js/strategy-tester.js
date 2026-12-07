@@ -529,7 +529,9 @@ export class StrategyTester {
     // Every field quoted; script text that a spreadsheet would run as a formula is kept as text (csv.js).
     const a = document.createElement('a');
     const daily = this.view?.tf.daily;
-    const zone = !daily && TZ ? (TZ === 'utc' ? 'UTC' : TZ) : (this.view?.meta?.exchangeTz || 'UTC');
+    // Exchange time: a feed with no exchange zone (crypto) shows intraday bars on this PC's clock, daily bars as UTC days.
+    const zone = !daily && TZ ? (TZ === 'utc' ? 'UTC' : TZ)
+      : (this.view?.meta?.exchangeTz || (daily ? 'UTC' : Intl.DateTimeFormat().resolvedOptions().timeZone || 'local'));
     const times = TZ ? entry.times.map((t) => clockSeconds(this.view?.meta, t, TZ, daily)) : entry.times;
     a.href = URL.createObjectURL(new Blob([tradesCsv(entry.report.trades, times, zone)], { type: 'text/csv' }));
     // An ASCII file name; a name with no Latin letters or digits (a translated one) becomes "strategy".
