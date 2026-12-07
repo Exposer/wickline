@@ -24,10 +24,14 @@ export function cleanDrawing(v, n, color) {
   if (type === 'text') {
     if (!price(v.p1) || !text(v.text)) return null;
     return { ...base, p1: v.p1, text: text(v.text), fontSize: bounded(v.fontSize, 8, 24, 10),
-      position: pick(v.position, ['right', 'below', 'above'], 'right'), align: pick(v.align, ['left', 'right', 'center'], 'left') };
+      position: pick(v.position, ['right', 'below', 'above'], 'right'), align: pick(v.align, ['left', 'right', 'center'], 'left'),
+      ...(v.avoidOverlap === true ? { avoidOverlap: true } : {}) };
   }
   const stroke = { width: bounded(v.width, 1, 4, 1), style: pick(v.style, styles, 'solid') };
-  if (type === 'vline') return { ...base, ...stroke, text: text(v.text) };
+  if (type === 'vline') {
+    const caption = text(v.text);
+    return { ...base, ...stroke, text: caption, ...(caption && v.avoidOverlap === true ? { avoidOverlap: true } : {}) };
+  }
   if (!index(v.i2, n) || !price(v.p1) || !price(v.p2)) return null;
   if (type === 'line') return { ...base, ...stroke, i2: v.i2, p1: v.p1, p2: v.p2 };
   if (type === 'box' && v.i1 <= v.i2) return { ...base, i2: v.i2, p1: Math.max(v.p1, v.p2), p2: Math.min(v.p1, v.p2),

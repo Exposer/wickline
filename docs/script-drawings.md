@@ -32,6 +32,24 @@ draw.table([['Session', 'Range'], ['ASIA', '12.00']], { position: 'topRight', fo
 
 Overlays draw on the price chart; a script in its own pane draws on its first plot (like markers). Boxes are drawn under the candles, everything else above them. Drawings follow pan, zoom and price-scale changes, are clipped to the pane, and add no series, price-axis labels or autoscale range. Text whose anchor is off screen is skipped rather than pinned to an edge. Hiding the indicator, errors, symbol/timeframe changes, replay and removal hide or clear its drawings.
 
+## Keeping names apart (opt-in)
+
+```js
+draw.text(lastIndex, pdl, { text: 'PDL', fontSize: 10, position: 'below', avoidOverlap: true });
+draw.text(lastIndex, nyamLow, { text: 'NYAM Low', fontSize: 10, position: 'below', avoidOverlap: true });
+draw.vline(sessionIndex, { text: '09:30', color: '#008000', avoidOverlap: true });
+```
+
+Only `avoidOverlap: true` on `draw.text` or a non-empty `draw.vline` caption opts in; anything else draws exactly as before. Opted-in names keep their text, font size and color; the lines, boxes, prices and times they belong to never move.
+
+- Names are measured with the font they're painted in and kept at least 2 px apart and away from the script's other text and its table. The search starts at the name's own place, then nearby rows on the same side of its price (`below` stays below, `above` stays above), then the whole pane.
+- A moved name gets a thin dashed leader in its color to its real anchor. Leaders skip over other names.
+- A vertical-line caption can move sideways or up; its line stays where it is.
+- Only names within the same script are arranged; other scripts, the legend and candles aren't.
+- A name that can't fit anywhere isn't painted on top of another. It goes into a `+N` list in the pane's corner instead, with its full name, type, price (text only), time and color. Opening the list reserves its room and arranges the names again; if even the list doesn't fit, it sits under the legend. A name whose anchor or leader the list would cover goes into the list too.
+- Names whose anchor is off screen are skipped, never pinned to an edge or listed.
+- The arrangement is reused across repaints and only searched again when the names, their fonts or anchors (pan, zoom, price scale), the pane size, the theme or the list's open state change.
+
 ## Minimum Wickline version
 
 Older builds don't have `draw`. A script declares the version it needs with `requires`:
