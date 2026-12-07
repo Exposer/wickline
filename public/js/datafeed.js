@@ -83,7 +83,7 @@ const BINANCE = {
   },
   BINANCEF: {
     rest: ['https://fapi.binance.com'],
-    ws: ['wss://fstream.binance.com'],
+    ws: ['wss://fstream.binance.com/market'], // futures market streams moved under /market (#63)
     // Futures klines weigh 5 up to 1000 a page and 10 above (spot: 2 at any size).
     klines: '/fapi/v1/klines', ticker24: '/fapi/v1/ticker/24hr', limit: 1000,
   },

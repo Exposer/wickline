@@ -619,7 +619,7 @@ export default {
   'mk.g.us': 'US stocks',
   'mk.g.europe': 'European stocks',
   'mk.g.asia': 'Asia-Pacific stocks',
-  'mk.g.india':'Indian Stocks',
+  'mk.g.india': 'Indian stocks',
   'mk.g.etfs': 'ETFs',
   'mk.g.forex': 'Forex',
   'mk.g.commodities': 'Commodities',
