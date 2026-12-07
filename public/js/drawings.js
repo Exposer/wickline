@@ -8,6 +8,7 @@ import { STROKE_TOOLS, strokeOf } from './stroke.js';
 import { activeLevels, fibOf, labelText, levelPrice } from './fib.js';
 import { LABEL_TOOLS, labelPosDefault } from './point-editor.js';
 import { measurementStats, measurementText } from './measurement.js';
+import { avwapOf } from './avwap-settings.js';
 
 export const TOOLS = {
   cursor: { label: t('draw.tool.cursor'), points: 0 },
@@ -52,6 +53,29 @@ export function anchoredVwap(bars, from) {
     out.push(v > 0 ? pv / v : (b.high + b.low + b.close) / 3);
   }
   return out;
+}
+
+/**
+ * Anchored VWAP with volume-weighted deviation. `values` is exactly anchoredVwap's output;
+ * `dev[i]` is the population standard deviation of typical price about that mean with the same
+ * weights. OHLCV cannot tell us where inside a bar trades happened, so this is an estimate.
+ */
+export function anchoredVwapDeviation(bars, from) {
+  if (from < 0 || from >= bars.length) return { values: [], dev: [] };
+  const values = anchoredVwap(bars, from);
+  const dev = new Array(values.length).fill(0);
+  const anyVolume = bars.slice(from).some((b) => b.volume > 0);
+  const base = (bars[from].high + bars[from].low + bars[from].close) / 3;
+  let pv = 0, pv2 = 0, vol = 0;
+  for (let i = from; i < bars.length; i++) {
+    const b = bars[i];
+    const w = anyVolume ? (b.volume > 0 ? b.volume : 0) : 1;
+    const x = (b.high + b.low + b.close) / 3 - base;
+    pv += x * w; pv2 += x * x * w; vol += w;
+    const m = vol > 0 ? pv / vol : 0;
+    dev[i - from] = vol > 0 ? Math.sqrt(Math.max(pv2 / vol - m * m, 0)) : 0;
+  }
+  return { values, dev };
 }
 
 /** Magnet: off, weak (snaps to a bar's open/high/low/close when the pointer is near) or strong (always). */
@@ -517,13 +541,28 @@ export class DrawingLayer {
     return Math.round(b[i].time + f * (b[i + 1].time - b[i].time));
   }
 
-  /** An anchored VWAP's bar index and values (kept while the bars and the anchor stay the same). */
-  _vwap(d) {
+  /**
+   * An anchored VWAP's bar index, values, volume-weighted `dev` and band arrays per configured
+   * multiple (cached while the bars, settings and anchor stay the same). The key includes the last
+   * bar's high/low/close/volume because ticks mutate that bar in place without changing the array
+   * identity; a redraw with identical bars reuses the cache instead of recomputing from the anchor.
+   */
+  _vwap(d, cfg = avwapOf(d)) {
     const bars = this.bars, n = bars.length;
     const from = Math.max(0, Math.round(this.logicalFromTime(d.p1.time)));
-    const key = `${from}|${n}|${n ? bars[n - 1].time : 0}|${n ? bars[n - 1].close : 0}|${n ? bars[0].time : 0}`;
+    const last = n ? bars[n - 1] : null;
+    const settingsToken = `${cfg.multiples.join(',')}|${cfg.color}|${cfg.fill}`;
+    const key = `${from}|${n}|${last ? last.time : 0}|${last ? last.close : 0}|${last ? last.high : 0}|${last ? last.low : 0}|${last ? last.volume : 0}|${n ? bars[0].time : 0}|${settingsToken}`;
     if (d._vwapKey !== key || d._vwapBars !== bars) {
-      Object.defineProperty(d, '_vwapCache', { value: { from, values: anchoredVwap(bars, from) }, writable: true, configurable: true, enumerable: false });
+      const { values, dev } = anchoredVwapDeviation(bars, from);
+      const bands = {};
+      for (const k of cfg.multiples) {
+        bands[k] = {
+          upper: values.map((v, i) => v + k * dev[i]),
+          lower: values.map((v, i) => v - k * dev[i]),
+        };
+      }
+      Object.defineProperty(d, '_vwapCache', { value: { from, values, dev, bands }, writable: true, configurable: true, enumerable: false });
       Object.defineProperty(d, '_vwapKey', { value: key, writable: true, configurable: true, enumerable: false });
       Object.defineProperty(d, '_vwapBars', { value: bars, writable: true, configurable: true, enumerable: false });
     }
@@ -967,16 +1006,59 @@ export class DrawingLayer {
       case 'hray': if (x1 != null) line(x1, y1, size.width, y1); break;
       case 'avwap': {
         // The line from the anchor bar to the newest one, drawn only where it's on screen.
-        const { from, values } = this._vwap(d);
+        const { from, values, bands } = this._vwap(d);
         if (!values.length) break;
+        const cfg = avwapOf(d);
         const ts = this.chart.timeScale();
         const range = ts.getVisibleLogicalRange?.();
         const lo = Math.max(0, Math.floor((range?.from ?? from) - from) - 1);
         const hi = Math.min(values.length - 1, Math.ceil((range?.to ?? from + values.length) - from) + 1);
+        const xAt = (i) => ts.logicalToCoordinate(from + i);
+        const yAt = (p) => this._y(p);
+        if (cfg.multiples.length) {
+          ctx.save();
+          for (const k of cfg.multiples) {
+            const band = bands[k];
+            if (!band) continue;
+            const fillAlpha = k === 1 ? 0.10 : k === 2 ? 0.06 : 0.04;
+            const lineAlpha = k === 1 ? 0.75 : k === 2 ? 0.55 : 0.4;
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 3]);
+            const stroke = (arr) => {
+              ctx.beginPath();
+              let started = false;
+              for (let i = lo; i <= hi; i++) {
+                const px = xAt(i), py = yAt(arr[i]);
+                if (px == null || py == null) continue;
+                if (started) ctx.lineTo(px, py); else { ctx.moveTo(px, py); started = true; }
+              }
+              ctx.stroke();
+            };
+            if (cfg.fill) {
+              ctx.fillStyle = rgba(cfg.color, fillAlpha);
+              ctx.beginPath();
+              let started = false;
+              for (let i = lo; i <= hi; i++) {
+                const px = xAt(i), py = yAt(band.upper[i]);
+                if (px == null || py == null) continue;
+                if (started) ctx.lineTo(px, py); else { ctx.moveTo(px, py); started = true; }
+              }
+              for (let i = hi; i >= lo; i--) {
+                const px = xAt(i), py = yAt(band.lower[i]);
+                if (px != null && py != null) ctx.lineTo(px, py);
+              }
+              ctx.closePath(); ctx.fill();
+            }
+            ctx.strokeStyle = rgba(cfg.color, lineAlpha);
+            stroke(band.upper);
+            stroke(band.lower);
+          }
+          ctx.restore();
+        }
         ctx.beginPath();
         let started = false, lx = null, ly = null;
         for (let i = lo; i <= hi; i++) {
-          const px = ts.logicalToCoordinate(from + i), py = this._y(values[i]);
+          const px = xAt(i), py = yAt(values[i]);
           if (px == null || py == null) continue;
           if (started) ctx.lineTo(px, py); else { ctx.moveTo(px, py); started = true; }
           lx = px; ly = py;
