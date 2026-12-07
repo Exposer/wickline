@@ -103,6 +103,10 @@ ok('a drawing\'s look keeps style fields only, checked', () => {
   assert.deepEqual(cleanStyle({ avwap: { multiples: [3, 9, 3], color: 'red' } }).avwap,
     { multiples: [3], color: '#4FA3F7', fill: true }, 'saved band settings are cleaned');
   assert.deepEqual(cleanStyle({ avwap: [1, 2] }), {}, 'a non-object avwap is dropped');
+  const vp = cleanStyle({ vp: { width: 999, placement: 'left' } }).vp;
+  assert.equal(vp.width, 100, 'saved profile settings are cleaned');
+  assert.equal(vp.placement, 'left', 'and kept');
+  assert.ok(drawingStyleOf({ type: 'vprofile', color: '#26A69A', vp: { width: 20 } }).vp, 'profile settings are part of the look');
 });
 
 ok('applying a look resets what it doesn\'t set, but keeps the color', () => {

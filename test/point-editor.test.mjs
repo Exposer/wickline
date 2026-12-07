@@ -12,6 +12,7 @@ ok('each drawing shows the parts of its points that mean something', () => {
   assert.equal(fields('hline'), 'p1:P', 'a horizontal line has only a price');
   assert.equal(fields('vline'), 'p1:T', 'a vertical line has only a time');
   assert.equal(fields('avwap'), 'p1:T', 'an anchored VWAP only its start');
+  assert.equal(fields('vprofile'), 'p1:T p2:T', 'a volume profile is edited by its two dates');
   assert.equal(fields('channel'), 'p1:PT p2:PT p3:PT');
   assert.equal(fields('long'), 'p1:PT p2:PT p3:P', 'the stop shares the entry\'s time');
   assert.equal(fields('arrowUp'), 'p1:PT');

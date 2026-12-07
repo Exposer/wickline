@@ -13,6 +13,7 @@ import { alertLineStyle, alertAtCoordinate, ALERT_LINE_ID_PREFIX } from './alert
 import { applyEntryVisibility, isHidden, setHiddenFlag, syncMarkers } from './entry-visibility.js';
 import { closeFibPanel, fibPanelId, openFibPanel } from './fib-panel.js';
 import { closeAvwapPanel, openAvwapPanel, avwapPanelId } from './avwap-panel.js';
+import { closeVpPanel, openVpPanel, vpPanelId } from './vp-panel.js';
 import { closePointEditor, editablePoints, openPointEditor, pointEditorId, refreshPointEditor } from './point-editor.js';
 import { STROKE_STYLES, STROKE_TOOLS, STROKE_WIDTH, clampWidth, strokeOf } from './stroke.js';
 import { BandFill, Countdown, TradeLines } from './primitives.js';
@@ -741,7 +742,7 @@ export class ChartView {
       if (act === 'tpl') {
         const btn = e.target.closest('[data-db="tpl"]');
         if (popoverOpen('tpl-draw') && drawTpl.view === this) closeDrawTemplates();
-        else { closeFibPanel(); closeAvwapPanel(); closePointEditor(); drawTpl.view = this; renderDrawTemplates(btn); }
+        else { closeFibPanel(); closeAvwapPanel(); closeVpPanel(); closePointEditor(); drawTpl.view = this; renderDrawTemplates(btn); }
       }
       if (act === 'lock') this.drawings.toggleLockSelected();
       if (act === 'labels') {
@@ -752,7 +753,11 @@ export class ChartView {
         const d = this.drawings.selected;
         if (d) this.hooks.onCreateAlert?.(this, d.p1.price);
       }
-      if (act === 'fib') this.toggleFibPanel(e.target.closest('[data-db="fib"]'));
+      if (act === 'fib') {
+        const anchor = e.target.closest('[data-db="fib"]');
+        if (this.drawings.selected?.type === 'vprofile') this.toggleVpPanel(anchor);
+        else this.toggleFibPanel(anchor);
+      }
       if (act === 'avwap') this.toggleAvwapPanel(e.target.closest('[data-db="avwap"]'));
       if (act === 'edit') this.togglePointEditor(e.target.closest('[data-db="edit"]'));
     });
@@ -784,10 +789,25 @@ export class ChartView {
     const d = this.drawings.selected;
     if (!d || d.type !== 'avwap') return;
     if (avwapPanelId() === d.id) { closeAvwapPanel(); return; }
-    closeFibPanel(); closeSettings(); closeDrawTemplates();
+    closeFibPanel(); closeVpPanel(); closeSettings(); closeDrawTemplates();
     openAvwapPanel(anchor, d, {
       onChange: (avwap) => this.drawings.updateSelected({ avwap }),
       onReset: () => this.drawings.updateSelected({ avwap: undefined }),
+    });
+  }
+
+  /** The gear on a selected volume profile: its placement, size, labels and colors (vp-panel.js). */
+  toggleVpPanel(anchor) {
+    const d = this.drawings.selected;
+    if (!d || d.type !== 'vprofile') return;
+    if (vpPanelId() === d.id) { closeVpPanel(); return; }
+    closeFibPanel();
+    closeAvwapPanel();
+    closeSettings();
+    closeDrawTemplates();
+    openVpPanel(anchor, d, {
+      onChange: (vp) => this.drawings.updateSelected({ vp }),
+      onReset: () => this.drawings.updateSelected({ vp: undefined }),
     });
   }
 
@@ -796,6 +816,7 @@ export class ChartView {
     if (!d || !editablePoints(d).length) return;
     closeFibPanel();
     closeAvwapPanel();
+    closeVpPanel();
     closeSettings();
     closeDrawTemplates();
     openPointEditor(anchor, d, {
@@ -821,6 +842,7 @@ export class ChartView {
     bar.hidden = !d;
     if (!d || fibPanelId() !== d.id) closeFibPanel(); // the panel belongs to the Fib that was selected
     if (!d || avwapPanelId() !== d.id) closeAvwapPanel();
+    if (!d || vpPanelId() !== d.id) closeVpPanel(); // likewise for a volume profile
     if (drawTpl.view === this && (!d || drawTpl.id !== d.id)) closeDrawTemplates(); // and the templates to that drawing
     if (!d || pointEditorId() !== d.id) closePointEditor();
     else refreshPointEditor(d); // dragged or edited: show the new values
@@ -850,10 +872,10 @@ export class ChartView {
       if (document.activeElement !== input) input.value = width;
     }
     bar.querySelector('[data-db="alert"]').hidden = !(d.type === 'hline' || d.type === 'hray');
-    bar.querySelector('.db-colors').hidden = ['fib', 'long', 'short', 'measure'].includes(d.type);
+    bar.querySelector('.db-colors').hidden = ['fib', 'vprofile', 'long', 'short', 'measure'].includes(d.type);
     const labels = bar.querySelector('[data-db="labels"]');
     labels.hidden = !['long', 'short', 'avwap'].includes(d.type); // a Fib's labels are in its settings
-    bar.querySelector('[data-db="fib"]').hidden = d.type !== 'fib';
+    bar.querySelector('[data-db="fib"]').hidden = !['fib', 'vprofile'].includes(d.type);
     bar.querySelector('[data-db="avwap"]').hidden = d.type !== 'avwap';
     bar.querySelector('[data-db="edit"]').hidden = !editablePoints(d).length;
     const lock = bar.querySelector('[data-db="lock"]');
@@ -1749,7 +1771,7 @@ export class ChartView {
       for (const entry of this.live.values()) for (const { api } of entry.series) api.setData([]);
       this.seriesLen = 0;
       this.drawings.setContext(this.state.symbol, tf.sec);
-      this.drawings.setBars(this.bars);
+      this.drawings.setBars(this.bars, 10 ** -(this.meta?.precision ?? 2));
       this.setStatus('error');
       this.showError(e.message || String(e), e.code);
       this.updateTitle();
@@ -1906,7 +1928,7 @@ export class ChartView {
     }
     for (const e of this.compareEntries.values()) this.renderCompare(e);
     this.seriesLen = this.bars.length;
-    this.drawings.setBars(this.bars);
+    this.drawings.setBars(this.bars, 10 ** -(this.meta?.precision ?? 2));
     this.chart.applyOptions({ timeScale: { timeVisible: !this.tf.daily } });
     if (resetView && this.bars.length) this.resetView();
     this.updateLegend(this.lastCrosshair);
@@ -2060,7 +2082,7 @@ export class ChartView {
       console.warn('Live update fell back to a full redraw:', e);
       this.renderAll(false);
     }
-    this.drawings.setBars(this.bars);
+    this.drawings.setBars(this.bars, 10 ** -(this.meta?.precision ?? 2));
     this.updateLegend(this.lastCrosshair);
     this.updateQuickTrade();
     this.hooks.onUpdate?.(this);

@@ -21,7 +21,8 @@ ok('every registered drawing tool reuses its existing hit geometry', () => {
   for (const type of Object.keys(TOOLS).filter((t) => t !== 'cursor')) {
     const l = layer(); l.items = [drawing(type, type, 100, 300)];
     const p = type === 'vline' ? [100,400] : type === 'avwap' ? [200,1000-1550/3]
-      : ['text','arrowUp','arrowDown'].includes(type) ? [100,300]
+      : type === 'vprofile' ? [270,500] // only the histogram strip is a hit target, not the shaded box
+        : ['text','arrowUp','arrowDown'].includes(type) ? [100,300]
         : ['hline','hray','fib','channel'].includes(type) ? [200,300] : [200,400];
     assert.equal(l.eraseAt(...p), type, type);
     assert.equal(l.items.length, 0, type);
