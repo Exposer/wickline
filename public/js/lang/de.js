@@ -1633,6 +1633,7 @@ export default {
   'scr.restarted': 'Skript-Engine neu gestartet',
   'scr.badResult': 'Fehlerhaftes Skriptergebnis: {msg}',
   'scr.error': 'Skriptfehler',
+  'scr.needsVersion': 'Dieses Skript benötigt Wickline {version} oder neuer (installiert ist {current}). Aktualisiere Wickline, um es auszuführen.',
   'scr.tpl.strategy': 'Strategie: {name}',
   'scr.tpl.blank': 'Leerer Indikator',
   'scr.tpl.emaCrossSignals': 'EMA-Kreuzungspfeile (kein Backtest)',

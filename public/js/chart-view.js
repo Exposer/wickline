@@ -21,6 +21,7 @@ import { engine, scriptStore } from './scripts.js';
 import { canRunCommunity } from './community.js';
 import { LIMITS, coerceParams, normalizeColorInput, safeColor, validInputKey } from './script-sanitize.js';
 import { positionSettingsPanel, readSettingsInput, renderSettingsInputs, settingsKeydown, settingsLayout } from './script-settings.js';
+import { ScriptDrawings } from './script-drawings.js';
 import { esc, formatNumber, formatVolume, uid, withAlpha, fixed, decimalComma, store } from './util.js';
 import { t, lang, locale } from './i18n.js';
 import { createTemplates, drawingStyleOf, stylePatch } from './templates.js';
@@ -1038,6 +1039,7 @@ export class ChartView {
   }
 
   removeEntrySeries(entry) {
+    this.clearScriptDrawings(entry);
     const was = this.rebuilding;
     this.rebuilding = true;
     try {
@@ -1135,6 +1137,7 @@ export class ChartView {
       })
       .catch((err) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
+        this.clearScriptDrawings(entry);
         if (err.restarted) { entry.again = true; return; } // another script hung; just try again
         entry.halted = !!err.halted; // timed out (scripts.js); the message is in the UI language
         entry.error = err.line ? t('chart.err.scriptLine', { line: err.line, message: err.message }) : err.message;
@@ -1171,6 +1174,7 @@ export class ChartView {
       if (!structural && !entry.inst.colors?.[plot.key]) api.applyOptions({ color: plot.color });
       api.setData(times.map((t, i) => this.seriesPoint(entry, plot, i, t)));
     }
+    this.applyScriptDrawings(entry, res.drawings || [], times);
     // Markers go on the price series for overlays, else on the script's own first plot.
     const target = def.overlay ? this.main : entry.series[0]?.api;
     if (res.markers.length && target) {
@@ -1195,6 +1199,29 @@ export class ChartView {
     else this.updateLegend(this.lastCrosshair);
     if (changedParams) this.hooks.onChange?.(this);
     if (res.strategy) this.hooks.onStrategy?.(this, entry);
+  }
+
+  clearScriptDrawings(entry) {
+    if (entry.drawPrim && entry.drawTarget) {
+      try { entry.drawTarget.detachPrimitive(entry.drawPrim); } catch { /* series/chart already removed */ }
+    }
+    entry.drawPrim = null;
+    entry.drawTarget = null;
+    entry.drawData = [];
+  }
+
+  /** A script's draw.* output: on the price series for overlays, else on its own first plot (like markers). */
+  applyScriptDrawings(entry, drawings, times) {
+    const target = entry.def.overlay ? this.main : entry.series[0]?.api;
+    if (!target || !drawings.length) { this.clearScriptDrawings(entry); return; }
+    if (!entry.drawPrim || entry.drawTarget !== target) {
+      this.clearScriptDrawings(entry);
+      entry.drawTarget = target;
+      entry.drawPrim = new ScriptDrawings(() => entry.drawData, () => THEMES[currentTheme]);
+      target.attachPrimitive(entry.drawPrim);
+    }
+    entry.drawData = drawings.map((d) => ({ ...d, t1: times[d.i1], t2: times[d.i2] }));
+    entry.drawPrim.setHidden(isHidden(entry.inst) || !!entry.offChart);
   }
 
   /** Trade markers and entry→exit lines on the price series for a backtest result. */
@@ -1768,7 +1795,11 @@ export class ChartView {
       if (this.replay) this.endReplay();
       this.bars = [];
       this.main.setData([]);
-      for (const entry of this.live.values()) for (const { api } of entry.series) api.setData([]);
+      this.dataGen = (this.dataGen || 0) + 1; // a script run still pending is for the bars just dropped
+      for (const entry of this.live.values()) {
+        for (const { api } of entry.series) api.setData([]);
+        this.clearScriptDrawings(entry);
+      }
       this.seriesLen = 0;
       this.drawings.setContext(this.state.symbol, tf.sec);
       this.drawings.setBars(this.bars, 10 ** -(this.meta?.precision ?? 2));
@@ -1923,7 +1954,10 @@ export class ChartView {
     for (const entry of this.live.values()) {
       // A script's lines hold the old bars until its worker answers. Cleared now, or their times stay on
       // the time scale next to the new ones, and the view jumps when they're replaced.
-      if ((resetView || newBars) && entry.script) for (const { api } of entry.series) api.setData([]);
+      if ((resetView || newBars) && entry.script) {
+        for (const { api } of entry.series) api.setData([]);
+        this.clearScriptDrawings(entry);
+      }
       this.computeAndSet(entry);
     }
     for (const e of this.compareEntries.values()) this.renderCompare(e);

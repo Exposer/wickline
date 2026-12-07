@@ -139,7 +139,7 @@ function publish(eventFile, kindArg) {
   const kind = kindArg === 'strategy' || kindArg === 'indicator' ? kindArg : value.kind;
   const id = scriptId(number, value.name);
   const file = `scripts/${id}.js`;
-  const body = fileHeader({ name: value.name, author, issue: number }) + value.code;
+  const body = fileHeader({ name: value.name, author, issue: number, code: value.code }) + value.code;
   const sha256 = contentHash(body);
   const stamp = now();
   const before = readIndex();
@@ -223,7 +223,7 @@ async function seed() {
     const tags = TAG_WORDS.filter((w) => hay.includes(`-${w}-`) || hay.includes(`-${w}s-`)).slice(0, 5);
     const id = scriptId(null, name);
     const file = `scripts/${id}.js`;
-    const body = fileHeader({ name, author: 'Wickline' }) + t.code;
+    const body = fileHeader({ name, author: 'Wickline', code: t.code }) + t.code;
     // Seeds keep a stable order: one second apart, in the editor's template order.
     const created = new Date(Date.parse(stamp) - (TEMPLATES.length - k++) * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
     const sha256 = contentHash(body);

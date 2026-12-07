@@ -8,6 +8,9 @@
 // field by field (a fixed list, nothing nested), and everything else counts against a total budget,
 // so a small message full of shared references can't make the page do millions of steps.
 
+import { cleanDrawing, DRAW_LIMITS } from './script-drawings-data.js';
+import { cleanVersion } from './script-version.js';
+
 const STYLES = ['line', 'histogram', 'dots', 'step'];
 const SHAPES = ['arrowUp', 'arrowDown', 'circle', 'square'];
 const POSITIONS = ['aboveBar', 'belowBar', 'inBar'];
@@ -98,6 +101,7 @@ export function sanitizeResult(r, { bars } = {}) {
   };
   if (m.strategy) meta.strategy = true;
   if (m.inputsInLegend === false) meta.inputsInLegend = false;
+  if (cleanVersion(m.requires)) meta.requires = cleanVersion(m.requires);
 
   const inputKeys = new Set();
   const inputs = list(o.inputs, LIMITS.inputs).map((i, k) => {
@@ -169,7 +173,16 @@ export function sanitizeResult(r, { bars } = {}) {
     .sort((a, b) => a.i - b.i); // the chart's marker layer needs them in time order (a stable sort)
 
   const logs = list(o.logs, LIMITS.logs).map((l) => str(l, LIMITS.logText));
-  const out = { meta, inputs, plots, hlines, fills, consts, markers, logs };
+  let hasTable = false;
+  const drawings = list(o.drawings, DRAW_LIMITS.objects).map((v) => cleanDrawing(v, n, color)).filter((v) => {
+    if (!v) return false;
+    if (v.type !== 'table') return true;
+    if (hasTable) return false;
+    hasTable = true;
+    return true;
+  });
+  budget.spend(drawings.length * 20 + drawings.filter((v) => v.type === 'table').reduce((a, v) => a + v.rows.reduce((s, row) => s + row.length, 0), 0));
+  const out = { meta, inputs, plots, hlines, fills, consts, markers, logs, drawings };
   if (o.strategy && typeof o.strategy === 'object') out.strategy = sanitizeReport(o.strategy, n, budget);
   return out;
 }

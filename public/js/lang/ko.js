@@ -1633,6 +1633,7 @@ export default {
   'scr.restarted': '스크립트 엔진이 다시 시작되었습니다',
   'scr.badResult': '잘못된 스크립트 결과: {msg}',
   'scr.error': '스크립트 오류',
+  'scr.needsVersion': '이 스크립트에는 Wickline {version} 이상이 필요합니다(현재 {current}). 실행하려면 Wickline을 업데이트하세요.',
   'scr.tpl.strategy': '전략: {name}',
   'scr.tpl.blank': '빈 지표',
   'scr.tpl.emaCrossSignals': 'EMA 교차 화살표 (백테스트 없음)',

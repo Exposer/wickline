@@ -1633,6 +1633,7 @@ export default {
   'scr.restarted': '脚本引擎已重启',
   'scr.badResult': '脚本结果无效：{msg}',
   'scr.error': '脚本错误',
+  'scr.needsVersion': '此脚本需要 Wickline {version} 或更高版本（当前为 {current}）。请更新 Wickline 后再运行。',
   'scr.tpl.strategy': '策略：{name}',
   'scr.tpl.blank': '空白指标',
   'scr.tpl.emaCrossSignals': 'EMA 交叉箭头（不回测）',

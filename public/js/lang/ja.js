@@ -1633,6 +1633,7 @@ export default {
   'scr.restarted': 'スクリプトエンジンを再起動しました',
   'scr.badResult': 'スクリプトの結果が不正です：{msg}',
   'scr.error': 'スクリプトエラー',
+  'scr.needsVersion': 'このスクリプトには Wickline {version} 以降が必要です（現在は {current}）。実行するには Wickline を更新してください。',
   'scr.tpl.strategy': 'ストラテジー：{name}',
   'scr.tpl.blank': '空のインジケーター',
   'scr.tpl.emaCrossSignals': 'EMAクロスの矢印（バックテストなし）',

@@ -1635,6 +1635,7 @@ export default {
   'scr.restarted': 'Script engine restarted',
   'scr.badResult': 'Bad script result: {msg}',
   'scr.error': 'Script error',
+  'scr.needsVersion': 'This script needs Wickline {version} or newer (this is {current}). Update Wickline to run it.',
   'scr.tpl.strategy': 'Strategy: {name}',
   'scr.tpl.blank': 'Blank indicator',
   'scr.tpl.emaCrossSignals': 'EMA crossover arrows (no backtest)',

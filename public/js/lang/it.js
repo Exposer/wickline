@@ -1633,6 +1633,7 @@ export default {
   'scr.restarted': 'Motore script riavviato',
   'scr.badResult': 'Risultato dello script non valido: {msg}',
   'scr.error': 'Errore dello script',
+  'scr.needsVersion': 'Questo script richiede Wickline {version} o successivo (installato: {current}). Aggiorna Wickline per eseguirlo.',
   'scr.tpl.strategy': 'Strategia: {name}',
   'scr.tpl.blank': 'Indicatore vuoto',
   'scr.tpl.emaCrossSignals': 'Frecce di incrocio EMA (senza backtest)',
