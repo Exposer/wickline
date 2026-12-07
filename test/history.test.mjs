@@ -1,7 +1,7 @@
 // Downloaded history: what downloads by itself, what asks first, background jobs, settings
 // (lib/history.mjs), with a made-up source instead of the network. Run: node test/history.test.mjs
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, statSync, chmodSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { History, AUTO_BYTES, monthBytes } from '../lib/history.mjs';
@@ -233,6 +233,23 @@ try {
     assert.equal((await h.updateSettings({ alpaca: null })).alpaca, null);
     assert.ok(!readFileSync(path.join(dir, 'settings.json'), 'utf8').includes('topsecret'), 'removed from disk too');
     assert.equal((await h.updateSettings({ capGB: 0 })).capGB, 5, 'a silly limit is ignored');
+  });
+
+  await ok('settings.json can only be read by this account, since it can hold the Alpaca secret', async () => {
+    if (process.platform === 'win32') return; // no POSIX file modes there
+    const { h, dir } = make();
+    const file = path.join(dir, 'settings.json');
+    const mode = () => statSync(file).mode & 0o777;
+    await h.updateSettings({ alpaca: { keyId: 'PKABCDEFGH12', secret: 'topsecret' } });
+    assert.equal(mode(), 0o600, 'saved private');
+    chmodSync(file, 0o644);
+    const again = new History({ dir, sources: {}, now: () => NOW });
+    await again.ready;
+    assert.equal(mode(), 0o600, 'a file an older version saved readable is made private when loaded');
+    writeFileSync(`${file}.tmp`, '{}');
+    chmodSync(`${file}.tmp`, 0o644);
+    await h.updateSettings({ capGB: 3 });
+    assert.equal(mode(), 0o600, 'also when a .tmp from an interrupted save was left behind');
   });
 } finally {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
