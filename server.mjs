@@ -22,12 +22,12 @@ import { metalFutures } from './lib/search-aliases.mjs';
 import { optionsQuery, optionsBody } from './lib/options.mjs';
 import { communityFile, isCommunityPath } from './lib/community.mjs';
 import { envProxy, onServerProxyChange, setServerProxy } from './lib/proxy.mjs';
-import { parseTf, yahooPlan, basePlan, aggregateSessions, sessionStart } from './public/js/timeframes.js';
+import { parseTf, yahooPlan, basePlan, aggregateSessions, sessionStart, overnightStart } from './public/js/timeframes.js';
 import { offsetAt } from './lib/tz.mjs';
-import { History } from './lib/history.mjs';
+import { History, ALPACA_NIGHT } from './lib/history.mjs';
 import { CryptocapStore } from './lib/cryptocap.mjs';
 import { monthOf } from './lib/history-store.mjs';
-import { alpacaSymbol, alpacaBars, inUsSession, isBinanceProvider } from './lib/history-sources.mjs';
+import { alpacaSymbol, alpacaBars, inUsSession, isUsOvernight, isBinanceProvider, withOvernightBars } from './lib/history-sources.mjs';
 import os from 'node:os';
 
 // The app's version (package.json), reported by /api/health for the desktop app's update notice.
@@ -254,11 +254,11 @@ function normalizeChart(json, tfCfg) {
     bars,
   };
   // For downloaded history, not sent to the page (not enumerable, so JSON leaves them out).
-  Object.defineProperty(out, 'history', { value: { base, tz, off, type: m.instrumentType || '', currency: m.currency || '' } });
+  Object.defineProperty(out, 'history', { value: { base, tz, off, type: m.instrumentType || '', currency: m.currency || '', starts: sess?.starts || [] } });
   return out;
 }
 
-async function yahooChart(symbol, tf, live, prepost = false) {
+async function yahooChart(symbol, tf, live, prepost = false, overnight = false) {
   const t = parseTf(tf);
   const cfg = t && yahooPlan(t);
   if (!cfg) throw Object.assign(new Error(`Unsupported timeframe ${tf}`), { status: 400 });
@@ -284,8 +284,42 @@ async function yahooChart(symbol, tf, live, prepost = false) {
   const out = normalizeChart(json, { ...cfg, prepost: prepost && !cfg.daily });
   noteYahoo(symbol, cfg, prepost && !cfg.daily, out, live);
   if (fromMinutes && !out.bars.length && out.meta.type === 'OPTION') return { ...out, bars: (await minutes()).bars };
-  if (!live && !cfg.aggregate) return freshenTail(symbol, cfg, json, out, prepost);
-  return out;
+  const done = !live && !cfg.aggregate ? await freshenTail(symbol, cfg, json, out, prepost) : out;
+  return cfg.daily ? done : withOvernight(symbol, cfg, done, out.history, prepost && overnight);
+}
+
+const nightTopUp = new Map(); // Alpaca symbol -> { at, from }: when its overnight bars were last brought up to date, back to where
+
+/**
+ * 24/5 (opt-in, with an Alpaca key): a US stock's intraday chart with the overnight session (20:00-4:00
+ * New York), which Yahoo has no bars of, from Alpaca's "boats" feed (kept like the rest of its history;
+ * the newest 15 minutes come later, as the chart refreshes). meta.overnight: whether the chart has them,
+ * set only where it can (a US stock or ETF, and a key), so the page knows when to offer the switch.
+ */
+async function withOvernight(symbol, cfg, out, h, on) {
+  const alp = h && alpacaKeyFor(symbol, h);
+  if (!alp) return out;
+  out.meta.overnight = !!on;
+  const base = cfg.aggregate ? h.base : out.bars;
+  if (!on || !base.length) return out;
+  const key = { ...alp, interval: ALPACA_NIGHT };
+  const from = base[0].utcTime ?? base[0].time - h.off, now = Date.now() / 1000;
+  let night = [];
+  try {
+    // At most once a minute per symbol to Alpaca (the chart refreshes every 20 seconds); else what's kept,
+    // unless this chart reaches further back (its older months still have to come).
+    const last = nightTopUp.get(alp.symbol);
+    const recent = last && Date.now() - last.at < 60e3 && from >= last.from;
+    if (!recent) nightTopUp.set(alp.symbol, { at: Date.now(), from });
+    const read = (recent ? history.store.range(key, from, now) : history.older(key, { before: now, from, force: true }).then((r) => r.bars)).catch(() => []);
+    // A first chart over many months downloads them: after a few seconds it shows without, and they keep coming for the next load.
+    let timer;
+    night = await Promise.race([read, new Promise((r) => { timer = setTimeout(() => r(null), 3000); })]) ?? [];
+    clearTimeout(timer);
+  } catch { night = []; }
+  if (!night.length) return out;
+  const bars = withOvernightBars(base, night, { spacing: cfg.spacing, aggregate: cfg.aggregate || 0, tz: h.tz, off: h.off, starts: h.starts, utcAt: chartBucketUtc(h.tz, h.off) });
+  return { ...out, bars };
 }
 
 /**
@@ -376,7 +410,7 @@ function alpacaKeyFor(symbol, info) {
  * Older bars for a Yahoo chart, ready to show (exchange time, grouped like its first load): from the
  * user's Alpaca key for US stocks, else what earlier charts kept. before/from: chart time.
  */
-async function yahooOlder({ symbol, tf, prepost, before, count, from, force, forward = false }) {
+async function yahooOlder({ symbol, tf, prepost, overnight = false, before, count, from, force, forward = false }) {
   const t = parseTf(tf);
   const cfg = t && yahooPlan(t);
   if (!cfg || cfg.daily) return { bars: [], done: true, ask: null };
@@ -398,9 +432,16 @@ async function yahooOlder({ symbol, tf, prepost, before, count, from, force, for
     if (r.errorCode === 'alpaca-auth') { alpError = r; alp = null; } // the key is refused: what Yahoo kept still shows
   }
   if (alp) {
-    const mins = r.bars.filter((b) => inUsSession(b.time, prepost)).map(toChart);
+    // 24/5: the overnight session's minutes too, from their own series (small months: no asking), up to
+    // where this answer ends, so the night between two answers isn't left out.
+    const night = prepost && overnight && r.bars.length
+      ? await history.older({ ...alp, interval: ALPACA_NIGHT }, { before: forward ? r.bars[r.bars.length - 1].time + 60 : opts.before, from: forward ? opts.from : r.bars[0].time, force: true }).then((x) => x.bars, () => [])
+      : [];
+    const all = night.length ? [...r.bars, ...night.filter((b) => isUsOvernight(b.time))].sort((a, b) => a.time - b.time) : r.bars;
+    const mins = all.filter((b) => inUsSession(b.time, prepost && overnight ? 'overnight' : prepost)).map(toChart);
     const open = (prepost ? 4 : 9.5) * 3600;
-    bars = t.sec > 60 ? aggregateSessions(mins, t.sec, { anchor: (x) => sessionStart(x, open), trimFirst: true, utcAt }) : mins;
+    const anchor = (x) => overnightStart(x) ?? sessionStart(x, open); // the night (only with 24/5) from 20:00
+    bars = t.sec > 60 ? aggregateSessions(mins, t.sec, { anchor, trimFirst: true, utcAt }) : mins;
   } else {
     const key = { provider: 'yahoo', symbol, interval: cfg.interval + (prepost ? '+ext' : '') };
     r = await get(key, count * (cfg.aggregate ? cfg.aggregate / cfg.spacing : 1));
@@ -441,9 +482,10 @@ function downloadKey({ symbol, tf }) {
 }
 
 /** Opening a chart: its last months, quietly (and all of Yahoo's 1-minute bars for a 1-minute chart). */
-async function historyPrefetch({ symbol, tf, prepost }) {
+async function historyPrefetch({ symbol, tf, prepost, overnight }) {
   const key = downloadKey({ symbol, tf });
   if (key) await history.prefetch(key);
+  if (key?.provider === 'alpaca' && prepost && overnight) await history.prefetch({ ...key, interval: ALPACA_NIGHT }); // 24/5
   const [src, ticker] = String(symbol || '').split(':');
   const t = parseTf(tf);
   if (src === 'YAHOO' && t && !t.daily && yahooPlan(t).interval === '1m' && history.settings.auto) yahooBackfill(ticker, !!prepost).catch(() => {});
@@ -537,7 +579,7 @@ async function handleHistory(url, req, res) {
     if (route === 'older') { // Yahoo charts: ready to show
       const [src, ticker] = String(p.get('symbol') || '').split(':');
       if (src !== 'YAHOO' || !ticker) return sendPrivate(res, 400, { error: 'symbol required' });
-      return sendPrivate(res, 200, await yahooOlder({ symbol: ticker, tf: p.get('tf') || '1D', prepost: p.get('prepost') === '1', before, count, from, forward }));
+      return sendPrivate(res, 200, await yahooOlder({ symbol: ticker, tf: p.get('tf') || '1D', prepost: p.get('prepost') === '1', overnight: p.get('overnight') === '1', before, count, from, forward }));
     }
     return sendPrivate(res, 404, { error: 'Not found' });
   } catch (e) {
@@ -1289,7 +1331,7 @@ async function handleApi(url, req, res) {
     if (url.pathname === '/api/yahoo/chart') {
       const symbol = p.get('symbol');
       if (!symbol) return sendJson(res, 400, { error: 'symbol required' });
-      return sendJson(res, 200, await yahooChart(symbol, p.get('tf') || '1D', p.get('live') === '1', p.get('prepost') === '1'));
+      return sendJson(res, 200, await yahooChart(symbol, p.get('tf') || '1D', p.get('live') === '1', p.get('prepost') === '1', p.get('overnight') === '1'));
     }
     if (url.pathname === '/api/yahoo/quotes') {
       const symbols = (p.get('symbols') || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 200);

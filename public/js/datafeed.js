@@ -14,7 +14,7 @@ import { YahooDirectStream } from './yahoo-direct.js';
 import { tdBars, tdSearch, tdQuotes } from './twelvedata.js';
 import { store } from './util.js';
 import { t } from './i18n.js';
-import { tfById, basePlan, aggregateUtc, groupBars, utcBucket, sessionStart, multiBase, multiKey, groupMulti, skipsWeekends } from './timeframes.js';
+import { tfById, basePlan, aggregateUtc, groupBars, utcBucket, sessionStart, overnightStart, multiBase, multiKey, groupMulti, skipsWeekends } from './timeframes.js';
 import { EXCHANGE_SOURCES, isExchangeSource, ExchangeFeed, exchangeMarket, exchangeList, streamExchangeQuotes } from './crypto-exchanges.js';
 import { CryptocapFeed, streamCryptocapQuotes } from './cryptocap.js';
 
@@ -563,12 +563,23 @@ export const extendedHours = {
   set on(v) { store.set('extHours', !!v); },
 };
 
+/**
+ * 24/5 (off unless chosen): with extended hours, US stocks also show the overnight session (20:00-4:00
+ * New York) as candles, from the server's Alpaca history (needs the user's key; the chart answer's
+ * meta.overnight says when a chart can have it).
+ */
+export const overnightHours = {
+  get on() { return store.get('overnight', false); },
+  set on(v) { store.set('overnight', !!v); },
+};
+
 class YahooFeed {
   constructor(ticker, tf) {
     this.ticker = ticker;
     this.tf = tf;
     // Daily and longer bars are always the regular session (that's what the exchange reports).
     this.ext = !tf.daily && extendedHours.on;
+    this.night = this.ext && overnightHours.on; // 24/5: asked for; kept only if the server has the overnight bars
     this.canLoadMore = false; // server mode already loads the deepest history Yahoo allows
     this.timer = null;
     this.quietTimer = null;
@@ -584,6 +595,7 @@ class YahooFeed {
     const p = new URLSearchParams({ symbol: this.ticker, tf: this.tf.id });
     if (live) p.set('live', '1');
     if (this.ext) p.set('prepost', '1');
+    if (this.night) p.set('overnight', '1');
     return apiUrl(`api/yahoo/chart?${p}`);
   }
 
@@ -591,8 +603,10 @@ class YahooFeed {
     this.server = (await dataMode()) === 'server';
     // Twelve Data history (static site) is regular-session only, so extended-hours candles
     // wouldn't connect to it: show those trades as the price line instead.
-    if (!this.server) this.ext = false;
+    if (!this.server) this.ext = this.night = false;
     const res = this.server ? await getJson(this.url(false)) : await tdBars(this.ticker, this.tf);
+    this.night = this.night && res.meta?.overnight === true; // no key, not a US stock: overnight trades stay a price line
+    this.lateBars = this.night; // its official overnight bars come after the live ones (chart-view applyBars)
     if (!this.server) {
       this.canLoadMore = res.full;
       const name = (await usNames()).get(this.ticker);
@@ -604,7 +618,7 @@ class YahooFeed {
     if (this.server && !this.tf.daily && await historyReady()) {
       this.history = true;
       this.canLoadMore = true;
-      prefetchHistory(`YAHOO:${this.ticker}`, this.tf.id, this.ext);
+      prefetchHistory(`YAHOO:${this.ticker}`, this.tf.id, this.ext, this.night);
     }
     return res;
   }
@@ -616,7 +630,7 @@ class YahooFeed {
    */
   bucketOf(t, lastTime) {
     if (this.tf.daily || this.sessionOpen == null || lastTime == null) return null;
-    const start = sessionStart(t, this.sessionOpen);
+    const start = (this.night ? overnightStart(t) : null) ?? sessionStart(t, this.sessionOpen); // 24/5: the night from 20:00
     if (lastTime >= start) return null;
     return start + Math.floor((t - start) / this.tf.sec) * this.tf.sec;
   }
@@ -625,7 +639,7 @@ class YahooFeed {
   async loadWindow(from, count = 5000) {
     if (!this.server || !this.history) return null;
     this.pendingAsk = null;
-    const r = await yahooOlder(`YAHOO:${this.ticker}`, this.tf.id, null, { prepost: this.ext, from, count, forward: true });
+    const r = await yahooOlder(`YAHOO:${this.ticker}`, this.tf.id, null, { prepost: this.ext, overnight: this.night, from, count, forward: true });
     this.pendingAsk = r.ask;
     this.alpacaHint = r.hint === 'alpaca'; // only Yahoo's short history: a free Alpaca key would give years more
     return { bars: r.bars, more: r.more };
@@ -635,7 +649,7 @@ class YahooFeed {
     this.pendingAsk = null;
     if (this.server) {
       if (!this.history || !this.canLoadMore) return [];
-      const r = await yahooOlder(`YAHOO:${this.ticker}`, this.tf.id, firstTime, { prepost: this.ext, from });
+      const r = await yahooOlder(`YAHOO:${this.ticker}`, this.tf.id, firstTime, { prepost: this.ext, overnight: this.night, from });
       this.pendingAsk = r.ask;
       this.alpacaHint = r.hint === 'alpaca'; // only Yahoo's short history: a free Alpaca key would give years more
       if (!r.bars.length && !r.ask && (!r.error || r.errorCode === 'alpaca-auth')) this.canLoadMore = false; // a failed month: try again later
@@ -658,9 +672,11 @@ class YahooFeed {
       if (!streaming) { streaming = true; status('live'); }
       quiet();
       // Candles: the regular session, plus pre-market and after-hours when extended hours are on
-      // (both have full history). Overnight trades have no candle history in any free source, so
-      // they're shown as a price line instead of candles that wouldn't connect to the history.
-      const candle = t.m === REGULAR_SESSION || (this.ext && (t.m === PRE_MARKET || t.m === AFTER_HOURS));
+      // (both have full history). Overnight trades have candle history only from Alpaca (24/5, with
+      // the user's key); otherwise they're shown as a price line instead of candles that wouldn't
+      // connect to the history.
+      const night = t.m !== REGULAR_SESSION && t.m !== PRE_MARKET && t.m !== AFTER_HOURS;
+      const candle = t.m === REGULAR_SESSION || (this.ext && (t.m === PRE_MARKET || t.m === AFTER_HOURS)) || (this.night && night);
       if (!candle) {
         extended?.({ price: t.p, session: t.m, time: t.t });
         return;

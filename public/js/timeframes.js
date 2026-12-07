@@ -264,6 +264,17 @@ export function sessionStart(t, open = null, starts = null) {
   return Math.floor((t - open) / DAY) * DAY + open;
 }
 
+/**
+ * US stocks with 24/5: where the overnight session holding chart time t (New York time) began, 20:00
+ * the evening before; null outside 20:00-4:00.
+ */
+export function overnightStart(t) {
+  const day = Math.floor(t / DAY) * DAY, tod = t - day;
+  if (tod >= 20 * 3600) return day + 20 * 3600;
+  if (tod < 4 * 3600) return day - 4 * 3600;
+  return null;
+}
+
 /** The session open (seconds after midnight) seen in intraday bars: the earliest first bar of a day. */
 export function guessSessionOpen(bars) {
   let open = null, day = null;

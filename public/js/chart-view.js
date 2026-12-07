@@ -2022,10 +2022,14 @@ export class ChartView {
     }
     const lastNew = newBars[newBars.length - 1].time;
     const times = new Set(newBars.map((b) => b.time));
+    // 24/5: the overnight history comes 15 minutes late, after candles built from live trades, so official
+    // bars can be missing among them (the feed says when: lateBars). Then take the official tail too.
+    const end = this.bars[this.bars.length - 1].time;
+    const late = !!this.feed?.lateBars && newBars.some((b) => b.time < end && this.indexOfTime(b.time) < 0);
 
     for (let i = this.bars.length - 1; i >= 0 && this.bars[i].time >= first; i--) {
       const t = this.bars[i].time;
-      if (t <= lastNew && !times.has(t)) {
+      if (late || (t <= lastNew && !times.has(t))) {
         // Bars built from ticks don't line up with the official ones: take the official tail.
         const ahead = this.bars.filter((b) => b.time > lastNew);
         this.bars = this.bars.filter((b) => b.time < first).concat(newBars.map((b) => ({ ...b })), ahead);

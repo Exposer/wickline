@@ -2,7 +2,7 @@
 // (watchlist, markets, alerts), search, indicators dialog, script editor, pop-out windows
 // and keyboard shortcuts. Each chart is a ChartView.
 
-import { parseSymbol, displayTicker, SOURCES, loadUniverse, extendedHours } from './datafeed.js';
+import { parseSymbol, displayTicker, SOURCES, loadUniverse, extendedHours, overnightHours } from './datafeed.js';
 import { tfById, tfIdOf } from './timeframes.js';
 import { TimeframeBar, IntervalBox } from './timeframe-ui.js';
 import { INDICATORS, CATEGORIES, categoryLabel } from './indicators.js';
@@ -477,6 +477,19 @@ $('#ext-btn').addEventListener('click', () => {
   toast(extendedHours.on ? t('app.ext.on') : t('app.ext.off'));
 });
 
+// 24/5: the overnight session as candles too (US stocks, with an Alpaca key). It adds to extended
+// hours, so turning it on turns those on as well.
+$('#night-btn').addEventListener('click', () => {
+  const on = !(extendedHours.on && overnightHours.on);
+  overnightHours.on = on;
+  if (on) extendedHours.on = true;
+  for (const v of views) {
+    if (v.source === 'YAHOO' && !tfById(v.state.tf).daily) v.load();
+  }
+  syncHeader();
+  toast(on ? t('app.night.on') : t('app.night.off'));
+});
+
 /**
  * Hides header button labels, a group at a time, until every button fits (rather than fixed
  * breakpoints, which break whenever a button is added or fonts differ).
@@ -571,6 +584,9 @@ function syncHeader() {
   const intraday = !tfById(v.state.tf).daily;
   $('#ext-btn').hidden = !(v.source === 'YAHOO' && intraday);
   $('#ext-btn').classList.toggle('on', extendedHours.on);
+  // 24/5 only where the server can add the overnight session (a US stock or ETF, with an Alpaca key).
+  $('#night-btn').hidden = !(v.source === 'YAHOO' && intraday && typeof v.meta?.overnight === 'boolean');
+  $('#night-btn').classList.toggle('on', extendedHours.on && overnightHours.on);
   $('#chart-type').value = v.state.chartType;
   queueMicrotask(fitHeader);
   $('#log-btn').classList.toggle('on', v.state.logScale);
