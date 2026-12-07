@@ -397,7 +397,7 @@ UTC provenance: Yahoo retains its original epoch timestamps, including historica
 - **Live updates:** saving a script updates every chart that uses it.
 - **Your own judgment:** a script can't harm your computer, but its signals can be wrong. Read a strategy before you trade on it.
 
-For lines, boxes, labels, vertical lines and a table drawn without plot data, and for declaring the Wickline version a script needs, see [Script drawings](docs/script-drawings.md).
+For lines, boxes, labels, vertical lines and a table drawn without plot data, for in-app notices with notify(), and for declaring the Wickline version a script needs, see [Script drawings](docs/script-drawings.md).
 
 ### Sharing scripts with everyone
 

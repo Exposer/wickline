@@ -1638,6 +1638,8 @@ export default {
   'scr.overflow.more': '라벨 {n}개를 표시할 공간이 부족합니다. 이 목록을 펼치거나 확대하세요',
   'scr.overflow.price': '가격: {price} · 시간: {time} · 색상: {color}',
   'scr.overflow.vline': '세로선 캡션 · 시간: {time} · 색상: {color}',
+  'scr.notice': '{script} · {ticker}: {text}',
+  'scr.noticeMore': '{script} · {ticker}: {text} (외 {n}개)',
   'scr.tpl.strategy': '전략: {name}',
   'scr.tpl.blank': '빈 지표',
   'scr.tpl.emaCrossSignals': 'EMA 교차 화살표 (백테스트 없음)',

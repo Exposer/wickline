@@ -1640,6 +1640,8 @@ export default {
   'scr.overflow.more': { one: '{n} label needs more space; expand this list or zoom in', other: '{n} labels need more space; expand this list or zoom in' },
   'scr.overflow.price': 'Price: {price} · Time: {time} · Color: {color}',
   'scr.overflow.vline': 'Vertical-line caption · Time: {time} · Color: {color}',
+  'scr.notice': '{script} · {ticker}: {text}',
+  'scr.noticeMore': { one: '{script} · {ticker}: {text} (+{n} more)', other: '{script} · {ticker}: {text} (+{n} more)' },
   'scr.tpl.strategy': 'Strategy: {name}',
   'scr.tpl.blank': 'Blank indicator',
   'scr.tpl.emaCrossSignals': 'EMA crossover arrows (no backtest)',
