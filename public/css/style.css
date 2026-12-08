@@ -261,6 +261,17 @@ body[data-resizing] .cell { pointer-events: none; }
   cursor: default !important;
 }
 .chart-host.shift-measuring, .chart-host.shift-measuring * { cursor: crosshair !important; }
+.chart-host.bar-inspecting, .chart-host.bar-inspecting * { cursor: crosshair !important; }
+/* Press-and-hold candle readout (bar-inspector.js): never takes pointer input itself. */
+.bar-inspect {
+  position: absolute; z-index: 6; pointer-events: none;
+  display: grid; grid-template-columns: auto auto; gap: 6px 28px; align-items: baseline;
+  padding: 12px 16px; min-width: 180px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--shadow); font-size: 13px; white-space: nowrap;
+}
+.bar-inspect[hidden] { display: none; }
+.bar-inspect b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 
 /* Price-axis quick actions: only the plus intercepts input, not the native scale label. */
 .price-axis-actions {

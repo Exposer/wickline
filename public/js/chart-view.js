@@ -8,6 +8,7 @@ import { tfIdOf } from './timeframes.js';
 import { INDICATORS, PALETTE, UP, DOWN, defaultParams, indicatorLabel, optionLabel, heikinAshi, heikinAshiAt } from './indicators.js';
 import { DrawingLayer, DRAW_COLORS, SYMBOL_SIZE, TOOLS, isSymbol } from './drawings.js';
 import { ShiftDragMeasure } from './shift-measure.js';
+import { BarInspector, barChange, barIndexAt, placeBox } from './bar-inspector.js';
 import { PriceAxisActions } from './price-axis-actions.js';
 import { alertLineStyle, alertAtCoordinate, ALERT_LINE_ID_PREFIX } from './alert-line-style.js';
 import { applyEntryVisibility, isHidden, setHiddenFlag, syncMarkers } from './entry-visibility.js';
@@ -560,6 +561,65 @@ export class ChartView {
     return { layer: this.drawings, host: this.chartEl, point };
   }
 
+  /** (x, y) of a mouse event in the plot area of any pane (x from the time scale's left edge), or null. */
+  plotPoint(e, clamp = false) {
+    const r = this.chartEl.getBoundingClientRect();
+    const ts = this.chart.timeScale();
+    const left = this.chart.priceScale('left').width();
+    let x = e.clientX - r.left - left, y = e.clientY - r.top;
+    const w = ts.width(), h = r.height - ts.height();
+    if (clamp) { x = Math.max(0, Math.min(w, x)); y = Math.max(0, Math.min(h, y)); }
+    return x >= 0 && x <= w && y >= 0 && y <= h ? { x, y } : null;
+  }
+
+  /** Press-and-hold readout: crosshair, legend and a box with the candle under the pointer (bar-inspector.js). */
+  inspectBarAt(e) {
+    if (!this.main || !this.bars.length) return false;
+    const p = this.plotPoint(e, true);
+    if (!p) return false;
+    const i = barIndexAt(this.chart.timeScale().coordinateToLogical(p.x), this.bars.length);
+    if (i < 0) return false;
+    const b = this.bars[i], pt = this.mainPoint(i);
+    const pane = this.chart.panes()[0], paneEl = pane?.getHTMLElement();
+    const py = paneEl ? e.clientY - paneEl.getBoundingClientRect().top : -1;
+    const hover = py >= 0 && py <= pane.getHeight() ? this.main.coordinateToPrice(py) : null;
+    this.chart.setCrosshairPosition(Number.isFinite(hover) ? hover : (pt.close ?? pt.value), pt.time, this.main);
+    this.updateLegend({ time: pt.time });
+    this.hooks.onCrosshair?.(this, { point: p, time: pt.time });
+
+    let box = this.el.querySelector('.bar-inspect');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'bar-inspect';
+      box.setAttribute('role', 'status');
+      this.el.append(box);
+    }
+    const f = (v) => (Number.isFinite(v) ? this.formatPrice(v) : '—');
+    const cls = b.close >= b.open ? 'up' : 'down';
+    const c = barChange(b);
+    const sign = c && c.change >= 0 ? '+' : '';
+    const chg = c ? `${sign}${f(c.change)}${c.pct == null ? '' : ` (${sign}${fixed(c.pct, 2)}%)`}` : '—';
+    const row = (label, value) => `<span>${esc(label)}</span><b class="${cls}">${value}</b>`;
+    box.innerHTML = row(t('common.open'), f(b.open)) + row(t('common.high'), f(b.high))
+      + row(t('common.low'), f(b.low)) + row(t('common.closePrice'), f(b.close)) + row(t('common.change'), chg);
+    box.hidden = false;
+    const cell = this.el.getBoundingClientRect(), host = this.chartEl.getBoundingClientRect();
+    const at = placeBox(e.clientX - host.left, e.clientY - host.top, box.offsetWidth, box.offsetHeight,
+      host.width - this.chart.priceScale('right').width(), host.height - this.chart.timeScale().height());
+    box.style.left = `${at.left + host.left - cell.left}px`;
+    box.style.top = `${at.top + host.top - cell.top}px`;
+    return true;
+  }
+
+  endBarInspect() {
+    const box = this.el.querySelector('.bar-inspect');
+    if (box) box.hidden = true;
+    if (this.destroyed) return;
+    this.chart.clearCrosshairPosition();
+    this.updateLegend(null);
+    this.hooks.onCrosshair?.(this, { point: null, time: null });
+  }
+
   /** Hit a visible alert line/title/price label, without stealing drawing or trading gestures. */
   alertLineHit(e) {
     const d = this.drawings;
@@ -596,6 +656,14 @@ export class ChartView {
         return { x: Math.max(0, Math.min(this.chart.timeScale().width(), p.x)),
           y: Math.max(0, Math.min(this.chart.panes()[0].getHeight(), p.y)) };
       },
+    });
+    this.barInspector = new BarInspector(this.chartEl, {
+      canStart: () => !this.destroyed && !this.rebuilding && !this.replayPick && !this.drag && !!this.main && this.bars.length > 0
+        && this.drawings.tool === 'cursor' && !this.drawings.pending && !this.drawings.drag && !this.drawings.measuring
+        && !this.drawings.erasing && !this.shiftMeasure?.session && this.q('.overlay.loading').hidden,
+      inside: (e) => !!this.plotPoint(e),
+      show: (e) => this.inspectBarAt(e),
+      end: () => this.endBarInspect(),
     });
     this.el.addEventListener('pointerdown', (e) => {
       if (!e.target.closest('.lg-toggle')) this.hooks.onActivate?.(this);
@@ -1395,6 +1463,7 @@ export class ChartView {
     this.hoveredAlertId = null;
     this.priceAxisActions?.close();
     this.shiftMeasure?.cancel();
+    this.barInspector?.cancel();
     this.rebuilding = true;
     try {
       for (const entry of [...this.live.values()]) this.removeIndicatorSeries(entry);
@@ -1508,7 +1577,7 @@ export class ChartView {
     this.hooks.onChange?.(this);
   }
 
-  setTool(tool) { this.priceAxisActions?.close(); this.shiftMeasure.cancel(); this.drawings.setTool(tool); }
+  setTool(tool) { this.priceAxisActions?.close(); this.shiftMeasure.cancel(); this.barInspector?.cancel(); this.drawings.setTool(tool); }
   cancelDrawing() { return this.drawings.cancel(); }
   deleteSelectedDrawing() { return this.drawings.deleteSelected(); }
   duplicateSelectedDrawing() { return this.drawings.duplicateSelected(); }
@@ -1618,6 +1687,7 @@ export class ChartView {
   destroy() {
     this.priceAxisActions?.destroy();
     this.shiftMeasure.destroy();
+    this.barInspector?.destroy();
     this.destroyed = true;
     clearInterval(this.replay?.timer);
     VIEWS.delete(this);
@@ -1735,6 +1805,7 @@ export class ChartView {
     this.hoveredAlertId = null;
     this.priceAxisActions?.close();
     this.shiftMeasure.cancel();
+    this.barInspector?.cancel();
     const gen = ++this.loadGen;
     this.pauseReplay();
     this.feed?.close();
@@ -2147,6 +2218,7 @@ export class ChartView {
   startReplayPick() {
     this.priceAxisActions?.close();
     this.shiftMeasure.cancel();
+    this.barInspector?.cancel();
     if (!this.bars.length || !this.feed) return false;
     this.pauseReplay();
     if (this.replay) { this.bars = this.replay.all.slice(); this.renderAll(false, true); }
