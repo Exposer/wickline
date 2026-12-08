@@ -240,6 +240,19 @@
       <button data-tab="alerts" role="tab" data-i18n="app.side.alerts">Alerts <span id="alert-count" class="badge" hidden></span></button>
     </div>
     <section class="side-panel" data-panel="watchlist">
+      <div class="wl-lists">
+        <select id="wl-list" class="select wl-list-select" aria-label="Choose a watchlist" data-i18n-aria-label="wl.list.pick"></select>
+        <input id="wl-list-name" class="wl-list-input" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Watchlist name" data-i18n-aria-label="wl.list.name" hidden>
+        <button id="wl-list-new" class="tb-btn icon" title="New watchlist" aria-label="New watchlist" data-i18n-title="wl.list.new" data-i18n-aria-label="wl.list.new">
+          <svg viewBox="0 0 24 24" width="17" height="17"><path d="M5 4h10l4 4v12H5zM12 10v6M9 13h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        </button>
+        <button id="wl-list-rename" class="tb-btn icon" title="Rename watchlist" aria-label="Rename watchlist" data-i18n-title="wl.list.rename" data-i18n-aria-label="wl.list.rename">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="wl-list-del" class="tb-btn icon" title="Delete watchlist" aria-label="Delete watchlist" data-i18n-title="wl.list.delete" data-i18n-aria-label="wl.list.delete">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        </button>
+      </div>
       <div class="wl-head">
         <button id="wl-browse" class="link-btn" title="Every US stock and ETF, every crypto pair, plus world indices, forex, futures and more" data-i18n-title="app.wl.browseTip" data-i18n="app.wl.browse">Browse all markets (15,000+) →</button>
         <div>
@@ -251,8 +264,8 @@
           </button>
         </div>
       </div>
-      <div class="wl-cols"><span data-i18n="common.symbol">Symbol</span><span data-i18n="common.last">Last</span><span data-i18n="common.changePct">Chg%</span></div>
-      <div id="wl-rows" class="wl-rows"></div>
+      <div class="wl-cols"><span data-i18n="common.symbol">Symbol</span><span data-i18n="common.last">Last</span><button id="wl-sort" class="wl-col-sort" title="Sort by % change: high to low, low to high, your own order" data-i18n-title="wl.sort.tip"><span data-i18n="common.changePct">Chg%</span><i class="wl-sort-arrow" aria-hidden="true"></i></button></div>
+      <div id="wl-rows" class="wl-rows" tabindex="-1"></div>
     </section>
     <section class="side-panel" data-panel="markets" hidden>
       <div class="mk-controls">
@@ -272,7 +285,7 @@
         </div>
       </div>
       <div class="wl-cols"><span data-i18n="common.symbol">Symbol</span><span data-i18n="common.last">Last</span><span data-i18n="common.changePct">Chg%</span></div>
-      <div id="mk-rows" class="wl-rows mk-rows"></div>
+      <div id="mk-rows" class="wl-rows mk-rows" tabindex="-1"></div>
     </section>
     <section class="side-panel" data-panel="alerts" hidden>
       <div class="wl-head">

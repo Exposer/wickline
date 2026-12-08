@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {
   isSection, sectionName, sectionOf, symbolsOf, cleanList, uniqueName, addSection, renameSection,
-  removeSection, moveEntry, sectionsBySymbol,
+  removeSection, moveEntry, sectionsBySymbol, nextSort, sortedOrder, uniqueListName, cleanLists,
+  loadWatchlists, addList, renameList, removeList, updateList,
 } from '../public/js/watchlist.js';
 
 let failed = 0;
@@ -69,6 +70,67 @@ test('each symbol knows its section', () => {
   assert.equal(m.get('A'), '');
   assert.equal(m.get('ETH'), 'Crypto');
   assert.equal(m.get('NVDA'), 'Tech');
+});
+
+test('the % change header cycles high to low, low to high, own order', () => {
+  assert.equal(nextSort(null), 'desc');
+  assert.equal(nextSort('desc'), 'asc');
+  assert.equal(nextSort('asc'), null);
+});
+
+test('sorting is a view inside each section and never changes the list', () => {
+  const list = ['A', 'B', 'C', '§Tech', 'D', 'E', 'F'];
+  const before = [...list];
+  const chg = { A: 1, B: 3, C: -2, D: NaN, E: 5, F: 5 };
+  const show = (mode) => sortedOrder(list, (s) => chg[s], mode).map((i) => list[i]);
+  assert.deepEqual(show('desc'), ['B', 'A', 'C', '§Tech', 'E', 'F', 'D']);
+  assert.deepEqual(show('asc'), ['C', 'A', 'B', '§Tech', 'E', 'F', 'D']); // ties keep order, no change last
+  assert.deepEqual(show(null), list);
+  assert.deepEqual(list, before);
+});
+
+test('lists: add, rename, delete, unique names', () => {
+  let lists = [{ id: 'wl1', name: 'Watchlist 1', list: ['A'], collapsed: [] }];
+  let r = addList(lists, 'Watchlist 1');
+  assert.equal(r.id, 'wl2');
+  assert.equal(r.lists[1].name, 'Watchlist 1 (2)');
+  assert.deepEqual(r.lists[1].list, []);
+  lists = renameList(r.lists, 'wl2', '  Crypto ');
+  assert.equal(lists[1].name, 'Crypto');
+  assert.equal(renameList(lists, 'wl2', '   '), lists); // blank keeps the name
+  assert.equal(uniqueListName(lists, 'Crypto', 'wl2'), 'Crypto'); // its own name is free
+  lists = updateList(lists, 'wl2', { list: ['BTC'] });
+  assert.deepEqual(lists[1].list, ['BTC']);
+  assert.deepEqual(lists[0].list, ['A']);
+  r = removeList(lists, 'wl2', 'wl2');
+  assert.deepEqual(r.lists.map((l) => l.id), ['wl1']);
+  assert.equal(r.active, 'wl1');
+  assert.equal(removeList(r.lists, 'wl1', 'wl1').lists.length, 1); // never the last
+  assert.equal(removeList(lists, 'wl1', 'wl2').active, 'wl2'); // another list shown: stays
+});
+
+test('the old single watchlist becomes "Watchlist 1" with nothing lost', () => {
+  const legacy = ['YAHOO:AAPL', '§Crypto', 'BINANCE:BTCUSDT', 'BINANCE:ETHUSDT', '§Tech', 'YAHOO:NVDA'];
+  const r = loadWatchlists({ lists: null, active: null, legacy, legacyCollapsed: ['Crypto'], fallback: ['X'], firstName: 'Watchlist 1' });
+  assert.equal(r.migrated, true);
+  assert.equal(r.active, 'wl1');
+  assert.deepEqual(r.lists, [{ id: 'wl1', name: 'Watchlist 1', list: legacy, collapsed: ['Crypto'] }]);
+  // An emptied old list stays empty; nothing saved at all gets the default.
+  assert.deepEqual(loadWatchlists({ legacy: [], fallback: ['X'] }).lists[0].list, []);
+  assert.deepEqual(loadWatchlists({ legacy: null, fallback: ['X'] }).lists[0].list, ['X']);
+});
+
+test('saved lists load as saved, with the shown one remembered', () => {
+  const lists = [{ id: 'wl1', name: 'Main', list: ['A'], collapsed: [] }, { id: 'wl2', name: 'Crypto', list: ['§Coins', 'BTC'], collapsed: ['Coins'] }];
+  const r = loadWatchlists({ lists, active: 'wl2', legacy: ['IGNORED'] });
+  assert.equal(r.migrated, false);
+  assert.equal(r.active, 'wl2');
+  assert.deepEqual(r.lists, lists);
+  assert.equal(loadWatchlists({ lists, active: 'gone' }).active, 'wl1');
+  // Broken entries are dropped; repeated ids and names are fixed.
+  const fixed = cleanLists([null, { id: 'a', name: 'X', list: ['A'] }, { id: 'a', name: 'X', list: ['B'] }, { id: 'b', list: 'nope' }]);
+  assert.deepEqual(fixed.map((l) => [l.id, l.name]), [['a', 'X'], ['wl1', 'X (2)']]);
+  assert.equal(cleanLists([]), null);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

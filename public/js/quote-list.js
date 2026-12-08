@@ -4,6 +4,7 @@
 import { QuoteStream, displayTicker, sourceName } from './datafeed.js';
 import { esc, formatNumber, smartDecimals, fixed } from './util.js';
 import { t } from './i18n.js';
+import { sortedOrder, sectionOf } from './watchlist.js';
 
 const ICON_STAR = '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor"/></svg>';
 const ICON_ARROW = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -21,6 +22,7 @@ export class QuoteList {
     this.opts = opts;
     this.items = [];
     this.active = null;
+    this.sort = null; // 'desc' | 'asc': shown by % change (the items keep their own order)
     this.quotes = new Map();
     this.stream = new QuoteStream((full, q) => this.onQuote(full, q), { useCredits: !!opts.useCredits });
     el.addEventListener('click', (e) => {
@@ -64,11 +66,37 @@ export class QuoteList {
     this.el.querySelectorAll('.wl-row').forEach((r) => r.classList.toggle('active', r.dataset.sym === full));
   }
 
+  /** Shows the rows sorted by % change ('desc', 'asc') or in their own order (null). Dragging waits for the own order. */
+  setSort(mode) {
+    this.sort = mode === 'desc' || mode === 'asc' ? mode : null;
+    this.el.classList.toggle('wl-sorted', !!this.sort);
+    this.render();
+  }
+
+  /**
+   * ↑ ↓: highlights the visible row before or after the highlighted one (the first or last when
+   * none is), keeps it in view and returns its symbol; null at either end.
+   */
+  step(dir) {
+    const rows = [...this.el.querySelectorAll('.wl-row:not([hidden])')];
+    if (!rows.length) return null;
+    const i = rows.findIndex((r) => r.dataset.sym === this.active);
+    const j = i < 0 ? (dir > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + dir));
+    if (j === i) return null;
+    this.setActive(rows[j].dataset.sym);
+    rows[j].scrollIntoView({ block: 'nearest' });
+    return rows[j].dataset.sym;
+  }
+
   render() {
+    clearTimeout(this.resortTimer);
+    this.resortTimer = null;
     const { onRemove, onStar } = this.opts;
     const scroll = this.el.scrollTop;
     let hidden = false; // inside a collapsed section
-    this.el.innerHTML = this.items.map((it, i) => {
+    const entries = this.items.map((it) => (it.section != null ? sectionOf(it.section) : it.full));
+    const order = sortedOrder(entries, (full) => this.quotes.get(full)?.change, this.sort);
+    this.el.innerHTML = order.map((i) => [this.items[i], i]).map(([it, i]) => {
       if (it.section != null) {
         hidden = !!it.collapsed;
         return `<div class="wl-sec${it.collapsed ? ' closed' : ''}" data-i="${i}" data-sec="${esc(it.section)}">
@@ -127,7 +155,7 @@ export class QuoteList {
     const el = this.el;
     let drag = null;
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || e.target.closest('button, input')) return;
+      if (e.button !== 0 || this.sort || e.target.closest('button, input')) return;
       const row = e.target.closest('.wl-row, .wl-sec');
       if (!row || (e.pointerType === 'touch' && !e.target.closest('.wl-grip'))) return;
       drag = { row, id: e.pointerId, y: e.clientY, on: false, to: null };
@@ -203,6 +231,10 @@ export class QuoteList {
     const next = { ...prev, ...q, precision: q.precision ?? prev?.precision };
     this.quotes.set(full, next);
     this.paint(full, next, prev && prev.price !== q.price ? (q.price > prev.price ? 'up' : 'down') : false);
+    // Sorted: re-sort at most once a second, so rows don't jump on every trade.
+    if (this.sort && next.change !== prev?.change && !this.resortTimer) {
+      this.resortTimer = setTimeout(() => { this.resortTimer = null; if (!this.el.querySelector('.wl-sec-input')) this.render(); }, 1000);
+    }
   }
 
   paint(full, q, flash) {

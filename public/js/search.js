@@ -3,6 +3,13 @@ import { isServerMode } from './env.js';
 import { CRYPTOCAP_IDS, cryptocapRow, searchCryptocap } from './cryptocap.js';
 import { $, esc } from './util.js';
 import { t, lang } from './i18n.js';
+import { mergeResults, parseSymbolList } from './symbol-list.js';
+
+/** Every source's results for a query, merged and ranked like the search box shows them. */
+export async function searchAll(q) {
+  const [yahoo, crypto] = await Promise.all([searchYahoo(q).catch(() => []), searchCrypto(q).catch(() => [])]);
+  return mergeResults([yahoo, crypto, searchCryptocap(q)], q);
+}
 
 const p = (full, ticker, name, exchange, type, category) => ({ full, ticker, name, exchange, type, category });
 const POPULAR = [
@@ -63,38 +70,12 @@ const EXCHANGE_SHORT = {
 };
 const shortExchange = (e) => EXCHANGE_SHORT[e] || e;
 
-const norm = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-/** How well a result matches the query (higher first). */
-function score(r, Q, lower) {
-  const t = norm(String(r.ticker).replace(/\.P$/, '')); // BTCUSDT.P (perpetual) -> BTCUSDT
-  const base = r.category === 'crypto' ? norm(String(r.name).split('/')[0]) : '';
-  const name = String(r.name || '').toLowerCase();
-  if (t === Q || r.alias) return 100;
-  if (base && base === Q) return 92;
-  // The query plus an exchange or type suffix: SAP.DE, BTC-USD, GC=F.
-  const root = norm(String(r.ticker).split(/[.=^-]/).filter(Boolean)[0]);
-  if (r.category !== 'crypto' && root === Q) return 90;
-  if (t.startsWith(Q)) return 75;
-  if (name.startsWith(lower)) return 60;
-  if (base && base.startsWith(Q)) return 55;
-  if (name.includes(lower)) return 40;
-  return 20;
-}
-
-/** One list from every source, best matches first; ties keep each source's own order. */
-function mergeResults(lists, q) {
-  const Q = norm(q), lower = q.toLowerCase();
-  const all = lists.flatMap((list) => list.map((r, i) => ({ r, i, s: score(r, Q, lower) })));
-  // Ties keep each source's own order, except prefix matches, where the shorter ticker wins.
-  all.sort((a, b) => b.s - a.s || (a.s === 75 ? a.r.ticker.length - b.r.ticker.length : 0) || a.i - b.i);
-  const seen = new Set();
-  return all.map((x) => x.r).filter((r) => !seen.has(r.full) && seen.add(r.full)).slice(0, 60);
-}
-
 export class SymbolSearch {
-  constructor({ onSelect }) {
+  /** onSelect(full, mode); onAddMany(tokens): a list of symbols typed or pasted in 'add' mode. */
+  constructor({ onSelect, onAddMany }) {
     this.onSelect = onSelect;
+    this.onAddMany = onAddMany;
+    this.listTokens = null; // 'add' mode with a list in the box: the symbols to add
     this.el = $('#search-modal');
     this.input = $('#search-input');
     this.list = $('#search-results');
@@ -108,9 +89,20 @@ export class SymbolSearch {
 
     this.input.addEventListener('input', () => this.query());
     this.input.addEventListener('keydown', (e) => this.onKey(e));
+    // Pasting a list into "Add to watchlist" adds every symbol in it at once.
+    this.input.addEventListener('paste', (e) => {
+      if (this.mode !== 'add' || !this.onAddMany) return;
+      const pasted = e.clipboardData?.getData('text') ?? '';
+      const { value, selectionStart: a, selectionEnd: b } = this.input;
+      const tokens = parseSymbolList(value.slice(0, a ?? value.length) + pasted + value.slice(b ?? value.length));
+      if (!tokens) return;
+      e.preventDefault();
+      this.addMany(tokens);
+    });
     this.el.addEventListener('mousedown', (e) => { if (e.target === this.el) this.close(); });
     this.el.querySelector('.close').addEventListener('click', () => this.close());
     this.list.addEventListener('click', (e) => {
+      if (e.target.closest('[data-list]') && this.listTokens) { this.addMany(this.listTokens); return; }
       const row = e.target.closest('[data-i]');
       if (row) this.pick(Number(row.dataset.i));
     });
@@ -135,6 +127,9 @@ export class SymbolSearch {
     // Drop results for the previous text right away, so Enter never picks a stale row.
     this.crypto = [];
     this.yahoo = [];
+    // A list of symbols ("AAPL, MSFT"): Enter adds them all, so there is nothing to search for.
+    this.listTokens = this.mode === 'add' && this.onAddMany ? parseSymbolList(this.input.value) : null;
+    if (this.listTokens) { this.renderList(); return; }
     this.render(q);
     if (!q) return;
     searchCrypto(q)
@@ -172,6 +167,19 @@ export class SymbolSearch {
     if (this.pendingEnter && this.rows.length) { this.pendingEnter = false; this.pick(0); }
   }
 
+  renderList() {
+    const n = this.listTokens.length;
+    const shown = this.listTokens.slice(0, 12).map((s) => s.toUpperCase()).join(', ') + (n > 12 ? '…' : '');
+    this.rows = [];
+    this.list.innerHTML = `<div class="sr-row sr-list active" data-list="1">${esc(t('wl.bulk.hint', { n, list: shown }))}</div>`;
+  }
+
+  /** Closes the box and hands the symbols over to be looked up and added. */
+  addMany(tokens) {
+    this.close();
+    this.onAddMany(tokens);
+  }
+
   highlight() {
     this.list.querySelectorAll('.sr-row').forEach((el) => {
       const on = Number(el.dataset.i) === this.active;
@@ -184,7 +192,8 @@ export class SymbolSearch {
     if (e.key === 'ArrowDown') { this.active = Math.min(this.active + 1, this.rows.length - 1); this.highlight(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { this.active = Math.max(this.active - 1, 0); this.highlight(); e.preventDefault(); }
     else if (e.key === 'Enter') {
-      if (this.rows.length) this.pick(this.active);
+      if (this.listTokens) this.addMany(this.listTokens);
+      else if (this.rows.length) this.pick(this.active);
       else if (this.input.value.trim()) {
         // Results may still be loading: wait briefly for them, then fall back to the raw text.
         this.pendingEnter = true;
@@ -212,6 +221,7 @@ export class SymbolSearch {
   close() {
     this.el.hidden = true;
     this.pendingEnter = false;
+    this.listTokens = null;
     clearTimeout(this.yahooTimer);
   }
 }

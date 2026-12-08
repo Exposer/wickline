@@ -167,6 +167,7 @@ A free, open-source charting platform.
 
 **Everything else**
 - Watchlist with live prices: drag symbols into any order, and group them into your own sections (add one with the button next to +, double-click its name to rename it, click it to collapse it).
+- Several named watchlists: create, rename, delete and switch them from the list picker. Paste or type a list such as `AAPL, MSFT, NVDA` into the add box to add them all at once. Click the % change header to sort high to low, low to high, then back to your own order (sorting never changes the saved order).
 - Saves your layout, charts, drawings, scripts and alerts on your computer.
 - Shareable links, such as `/#s=YAHOO:AAPL&tf=1D`.
 - Save the chart as a PNG.
@@ -314,6 +315,7 @@ A static site can also skip the key by pointing at someone's running server unde
 | `Alt+P` | Fixed-range volume profile |
 | `Alt+↑` · `Alt+↓` | Arrow up · arrow down (type its label right after placing it) |
 | `Shift` (while drawing) | Snap the line you are placing or dragging to 0° |
+| `↑` · `↓` | After clicking the watchlist or Markets: previous · next symbol there |
 | `Alt+Enter` | Maximize / restore the active chart |
 | `Shift+→` · `Shift+↓` | In a replay: next candle · play / pause |
 | `Esc` | Cancel drawing / choosing a replay start / close dialog |
@@ -518,7 +520,7 @@ Web app (public/, plain static files), in the window or any browser:
 | `public/js/point-editor.js`, `favorite-tools.js` | A drawing's exact prices, dates and label; favorite drawing tools and their floating bar. |
 | `public/js/drawings.js`, `primitives.js` | Drawing tools, shaded bands and the countdown, drawn through the chart library's plugin API. |
 | `public/js/volume-profile.js` | Fixed-range volume profile: volume by price bucket, point of control and the 70% value area (pure, unit-tested). |
-| `public/js/markets.js`, `market-browser.js`, `quote-list.js`, `watchlist.js`, `alerts.js`, `search.js` | Markets catalog, the fast-scrolling markets list, the watchlist (its order and sections), alerts, symbol search. |
+| `public/js/markets.js`, `market-browser.js`, `quote-list.js`, `watchlist.js`, `alerts.js`, `search.js`, `symbol-list.js` | Markets catalog, the fast-scrolling markets list, the watchlists (order, sections, named lists, sort), alerts, symbol search, adding a pasted list of symbols. |
 | `public/js/screener.js`, `heatmap.js`, `news.js` | The Screener, Heatmap (a squarified treemap) and News panels. |
 | `public/js/cryptocap.js`, `lib/cryptocap.mjs` | Crypto market cap and dominance (`CRYPTOCAP:` symbols): the chart feed, search rows and watchlist quotes; on the server, CoinMarketCap's daily data kept on disk and the indices built from it (pure parts unit-tested). |
 | `public/js/options.js`, `lib/options.mjs` | The Options panel, and its option chains: Yahoo's and Deribit's in one shape, with Black-Scholes Greeks, implied volatility, expected move, put/call ratios, max pain and unusual activity (pure, unit-tested). |

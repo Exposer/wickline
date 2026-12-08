@@ -1,6 +1,7 @@
 // The watchlist's order and sections. It is saved as one array of strings: symbols ("YAHOO:AAPL")
 // and section headings ("§Crypto"); a section holds the symbols below it, up to the next heading.
 // Lists saved before sections existed are plain arrays of symbols, so they load unchanged.
+// Several such lists can be kept under names (one shown at a time), and shown sorted by % change.
 // Pure functions, unit-tested in test/watchlist.test.mjs; quote-list.js draws the list.
 
 const MARK = '§';
@@ -85,3 +86,101 @@ export function sectionsBySymbol(list) {
   }
   return out;
 }
+
+// --- sorting by % change (a view only: the saved order never changes) -----------
+
+/** The header's three clicks: high to low, low to high, then the user's own order (null). */
+export const nextSort = (mode) => (mode === 'desc' ? 'asc' : mode === 'asc' ? null : 'desc');
+
+/**
+ * The order to show `list` in, as indices into it. Sorted ('desc' or 'asc') by changeOf(symbol)
+ * inside each section, so sections keep their place and their symbols; symbols with no change
+ * yet go last, and ties keep the user's order. No mode: the list's own order.
+ */
+export function sortedOrder(list, changeOf, mode) {
+  const idx = list.map((_, i) => i);
+  if (mode !== 'desc' && mode !== 'asc') return idx;
+  const sign = mode === 'desc' ? -1 : 1;
+  const value = (i) => { const v = changeOf(list[i]); return Number.isFinite(v) ? v : null; };
+  const byChange = (a, b) => {
+    const va = value(a), vb = value(b);
+    if (va == null || vb == null) return (va == null) - (vb == null) || a - b;
+    return sign * (va - vb) || a - b;
+  };
+  const out = [];
+  let block = [];
+  const flush = () => { out.push(...block.sort(byChange)); block = []; };
+  for (const i of idx) {
+    if (isSection(list[i])) { flush(); out.push(i); } else block.push(i);
+  }
+  flush();
+  return out;
+}
+
+// --- several named watchlists ----------------------------------------------------
+// Saved as [{ id, name, list, collapsed }] ("watchlists") plus the shown list's id. `list` is the
+// array of symbols and sections above; `collapsed` holds the names of its collapsed sections.
+
+/** A list name that isn't taken yet ("Watchlist 2", then "Watchlist 2 (2)"...). `exceptId`: the list being renamed. */
+export function uniqueListName(lists, name, exceptId = null, fallback = 'Watchlist') {
+  const base = String(name ?? '').trim().slice(0, MAX_NAME) || fallback;
+  const taken = new Set(lists.filter((l) => l.id !== exceptId).map((l) => l.name));
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) if (!taken.has(`${base} (${i})`)) return `${base} (${i})`;
+}
+
+const newListId = (lists) => {
+  const ids = new Set(lists.map((l) => l.id));
+  for (let i = 1; ; i++) if (!ids.has(`wl${i}`)) return `wl${i}`;
+};
+
+/** Saved lists made safe: unique ids and names, clean entries. Nothing usable: null. */
+export function cleanLists(raw, fallbackName = 'Watchlist') {
+  if (!Array.isArray(raw)) return null;
+  const out = [];
+  for (const x of raw) {
+    if (!x || typeof x !== 'object') continue;
+    const list = cleanList(x.list);
+    if (!list) continue;
+    const id = typeof x.id === 'string' && x.id && !out.some((l) => l.id === x.id) ? x.id : newListId(out);
+    const collapsed = Array.isArray(x.collapsed) ? [...new Set(x.collapsed.filter((n) => typeof n === 'string'))] : [];
+    out.push({ id, name: uniqueListName(out, x.name, null, fallbackName), list, collapsed });
+  }
+  return out.length ? out : null;
+}
+
+/**
+ * The saved watchlists, or the one list saved before there were several (`legacy`, with its
+ * collapsed sections), kept whole as the first list `firstName`. Nothing saved: `fallback`.
+ * Returns { lists, active, migrated }.
+ */
+export function loadWatchlists({ lists, active, legacy, legacyCollapsed, fallback = [], firstName = 'Watchlist 1' }) {
+  const saved = cleanLists(lists);
+  if (saved) return { lists: saved, active: saved.some((l) => l.id === active) ? active : saved[0].id, migrated: false };
+  const list = cleanList(legacy) ?? cleanList(fallback) ?? [];
+  const collapsed = Array.isArray(legacyCollapsed) ? [...new Set(legacyCollapsed.filter((n) => typeof n === 'string'))] : [];
+  return { lists: [{ id: 'wl1', name: uniqueListName([], firstName), list, collapsed }], active: 'wl1', migrated: true };
+}
+
+/** Adds an empty list at the end: { lists, id }. */
+export function addList(lists, name) {
+  const id = newListId(lists);
+  return { lists: [...lists, { id, name: uniqueListName(lists, name), list: [], collapsed: [] }], id };
+}
+
+/** Renames a list (a blank name keeps the old one). */
+export function renameList(lists, id, name) {
+  if (!String(name ?? '').trim()) return lists;
+  return lists.map((l) => (l.id === id ? { ...l, name: uniqueListName(lists, name, id) } : l));
+}
+
+/** Deletes a list (never the last one): { lists, active }, the shown list moving to its neighbour. */
+export function removeList(lists, id, active) {
+  const i = lists.findIndex((l) => l.id === id);
+  if (i < 0 || lists.length < 2) return { lists, active };
+  const rest = lists.filter((l) => l.id !== id);
+  return { lists: rest, active: active === id ? rest[Math.min(i, rest.length - 1)].id : active };
+}
+
+/** Replaces one list's fields (its `list` and/or `collapsed`). */
+export const updateList = (lists, id, patch) => lists.map((l) => (l.id === id ? { ...l, ...patch } : l));

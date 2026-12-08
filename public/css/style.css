@@ -592,6 +592,21 @@ body.popout .hide-popout { display: none; }
 .wl-cols { height: 26px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); flex: none; }
 .wl-cols span:nth-child(n + 2) { text-align: right; }
 .wl-rows { overflow-y: auto; flex: 1; }
+.wl-rows:focus { outline: none; }
+/* Several watchlists: the picker, rename box and buttons above the list; sorting by % change */
+.wl-lists { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 6px 0 10px; flex: none; border-bottom: 1px solid var(--border); }
+.wl-list-select { flex: 1; min-width: 0; font-weight: 700; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; }
+.wl-list-input {
+  flex: 1; min-width: 0; height: 30px; padding: 0 8px; font: inherit; font-weight: 700;
+  background: var(--panel); color: var(--text-strong); border: 1px solid var(--accent); border-radius: var(--radius);
+}
+.wl-list-input:focus { outline: none; }
+.wl-lists .tb-btn.icon { width: 30px; height: 30px; }
+.wl-col-sort { display: flex; align-items: center; justify-content: flex-end; gap: 2px; height: 100%; padding: 0; color: inherit; text-align: right; }
+.wl-col-sort:hover, .wl-col-sort[data-sort] { color: var(--text-strong); }
+.wl-sort-arrow { font-style: normal; font-size: 10px; }
+.wl-sorted .wl-grip { display: none; }
+#wl-rows.wl-sorted .wl-row { cursor: pointer; }
 .wl-row { height: 42px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .wl-row:hover { background: var(--panel-2); }
 .wl-row.active { background: var(--accent-soft); }
