@@ -28,7 +28,8 @@
     "test:e2e:price-axis": "node test/price-axis-actions.e2e.mjs",
     "test:e2e:alert-line": "node test/alert-line-style.e2e.mjs",
     "test:e2e:alert-line-rendering": "node test/alert-line-rendering.e2e.mjs",
-    "test:e2e:alert-line-click": "node test/alert-line-click.e2e.mjs"
+    "test:e2e:alert-line-click": "node test/alert-line-click.e2e.mjs",
+    "test:e2e:bar-inspector": "node test/bar-inspector.e2e.mjs"
   },
   "engines": {
     "node": ">=22"
