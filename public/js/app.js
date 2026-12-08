@@ -1367,7 +1367,8 @@ const watchlistList = new QuoteList($('#wl-rows'), {
       if (collapsedSections.delete(name)) { collapsedSections.add(next.name); saveCollapsed(); }
       setWatchlist(next.list);
     },
-    onRemove: (name) => {
+    onRemove: async (name) => {
+      if (!await askConfirm(t('wl.confirmDeleteSection', { name }))) return;
       if (collapsedSections.delete(name)) saveCollapsed();
       setWatchlist(removeSection(watchSymbols, name));
     },

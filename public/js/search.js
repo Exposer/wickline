@@ -4,13 +4,25 @@ import { CRYPTOCAP_IDS, cryptocapRow, searchCryptocap } from './cryptocap.js';
 import { $, esc } from './util.js';
 import { t, lang } from './i18n.js';
 import { mergeResults, parseSymbolList, pickMatch } from './symbol-list.js';
-import { detectFormula, formatFormula, resolveFormula } from './formula.js';
+import { detectFormula, formatFormula, resolveFormula, symbolAt, quoteSymbol } from './formula.js';
 
 /** Every source's results for a query, merged and ranked like the search box shows them. */
 export async function searchAll(q) {
   const [yahoo, crypto] = await Promise.all([searchYahoo(q).catch(() => []), searchCrypto(q).catch(() => [])]);
   return mergeResults([yahoo, crypto, searchCryptocap(q)], q);
 }
+
+// A formula's lookups, kept for the session: charting the same formula again needs no searches.
+const lookups = new Map();
+const searchCached = (q) => {
+  const key = q.toUpperCase();
+  if (!lookups.has(key)) {
+    const p = searchAll(q);
+    lookups.set(key, p);
+    p.catch(() => lookups.delete(key));
+  }
+  return lookups.get(key);
+};
 
 const p = (full, ticker, name, exchange, type, category) => ({ full, ticker, name, exchange, type, category });
 const POPULAR = [
@@ -89,6 +101,10 @@ export class SymbolSearch {
     this.yahooTimer = null;
 
     this.input.addEventListener('input', () => this.query());
+    // In a formula, moving the caret onto another symbol shows that symbol's results.
+    const caretMoved = () => { if (this.isOpen && this.tokenKey(this.formulaToken()) !== this.tokenKey(this.token)) this.query(); };
+    this.input.addEventListener('click', caretMoved);
+    this.input.addEventListener('keyup', (e) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) caretMoved(); });
     this.input.addEventListener('keydown', (e) => this.onKey(e));
     // Pasting a list into "Add to watchlist" adds every symbol in it at once.
     this.input.addEventListener('paste', (e) => {
@@ -131,21 +147,46 @@ export class SymbolSearch {
     // A list of symbols ("AAPL, MSFT"): Enter adds them all, so there is nothing to search for.
     this.listTokens = this.mode === 'add' && this.onAddMany ? parseSymbolList(this.input.value) : null;
     if (this.listTokens) { this.renderList(); return; }
+    // In a formula, the results are for the symbol under the caret: picking one puts it in the formula.
+    this.token = this.formulaToken();
+    const sq = this.searchText(q);
     this.render(q);
-    if (!q) return;
-    searchCrypto(q)
+    if (!sq) return;
+    searchCrypto(sq)
       .then((rows) => { if (seq === this.seq) { this.crypto = rows; this.render(q); } })
       .catch(() => { if (seq === this.seq) { this.crypto = []; this.render(q); } });
     this.yahooTimer = setTimeout(() => {
-      searchYahoo(q)
+      searchYahoo(sq)
         .then((rows) => { if (seq === this.seq) { this.yahoo = rows; this.render(q); } })
         .catch(() => { if (seq === this.seq) { this.yahoo = []; this.render(q); } });
     }, 220);
   }
 
+  /** The formula symbol under the caret ({ start, end, symbol }), or null. Sets formulaLike. */
+  formulaToken() {
+    const text = this.input.value;
+    const f = detectFormula(text);
+    this.formulaLike = !!f && !f.ambiguous;
+    return this.formulaLike ? symbolAt(text, this.input.selectionStart ?? text.length) : null;
+  }
+
+  /**
+   * What to search for: the symbol under the caret in a formula (one with a source, YAHOO:TSLA, by its
+   * ticker, to switch markets), nothing when the caret is on an operator, else the whole text.
+   */
+  searchText(q) {
+    if (this.token) return this.token.symbol.replace(/^[A-Z]+:/, '');
+    return this.formulaLike ? '' : q;
+  }
+
+  tokenKey(tok) { return tok ? `${tok.start}:${tok.symbol}` : ''; }
+
   render(q) {
+    const tok = this.token;
+    const sq = this.searchText(q);
     // Empty: the popular symbols, then crypto market cap and dominance in a section of their own.
-    const rows = q ? mergeResults([this.yahoo, this.crypto, searchCryptocap(q)], q) : [...POPULAR, ...CRYPTOCAP_IDS.map(cryptocapRow)];
+    const rows = !q ? [...POPULAR, ...CRYPTOCAP_IDS.map(cryptocapRow)]
+      : sq ? mergeResults([this.yahoo, this.crypto, searchCryptocap(sq)], sq) : [];
     // A formula (GC=F/SI=F, issue #69): "Chart formula" first, or after the results when the text is
     // more likely a ticker with a dash (BTC-USD). Text that doesn't read as one says why, first.
     const formula = q ? detectFormula(q) : null;
@@ -167,6 +208,7 @@ export class SymbolSearch {
           <span class="sr-ticker">${esc(t('formula.chart'))}</span>
           <span class="sr-name sr-expr">${esc(formatFormula(r.formula.ast, (x) => x, true))}</span>
           <span class="sr-type">${esc(t('formula.hint', { n: r.formula.symbols.length }))}</span></div>`;
+        if (tok && rows.length > i + 1) html += `<div class="sr-section">${esc(t('formula.pickFor', { symbol: tok.symbol }))}</div>`;
         return;
       }
       if (!q && i === POPULAR.length) html += `<div class="sr-section">${t('search.cryptocap')}</div>`;
@@ -229,8 +271,21 @@ export class SymbolSearch {
     if (!r) return;
     if (r.formulaError) { this.input.focus(); return; } // the row already says what is wrong
     if (r.formula) { this.pickFormula(r.formula); return; }
+    if (this.token) { this.putInFormula(r.full); return; }
     this.close();
     this.onSelect(r.full, this.mode);
+  }
+
+  /** Puts a picked result in the formula in place of the symbol under the caret; the box stays open. */
+  putInFormula(full) {
+    const { start, end } = this.token;
+    const v = this.input.value;
+    const sym = quoteSymbol(String(full).toUpperCase());
+    this.input.value = v.slice(0, start) + sym + v.slice(end);
+    const caret = start + sym.length;
+    this.input.focus();
+    this.input.setSelectionRange(caret, caret);
+    this.query();
   }
 
   /** Looks each symbol of the formula up like the search box would, then opens the formula. */
@@ -239,7 +294,7 @@ export class SymbolSearch {
     clearTimeout(this.yahooTimer);
     this.rows = [];
     this.list.innerHTML = `<div class="sr-empty">${esc(t('formula.resolving'))}</div>`;
-    const full = await resolveFormula(parsed, searchAll, pickMatch);
+    const full = await resolveFormula(parsed, searchCached, pickMatch);
     if (seq !== this.seq || !this.isOpen) return;
     this.close();
     this.onSelect(full, this.mode);
@@ -255,6 +310,8 @@ export class SymbolSearch {
 
   close() {
     this.el.hidden = true;
+    this.token = null;
+    this.formulaLike = false;
     this.pendingEnter = false;
     this.listTokens = null;
     clearTimeout(this.yahooTimer);

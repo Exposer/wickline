@@ -204,9 +204,12 @@ export function formulaLabel(full, legName = storedLeg) {
   } catch { return full.slice(8); }
 }
 
-/** A formula as text to edit in the search box (it reads back to the same formula). */
+/**
+ * A formula as text to edit in the search box (it reads back to the same formula). Every symbol keeps
+ * its source (YAHOO:TSLA), so charting the edit needs no lookups.
+ */
 export function formulaEditText(full) {
-  try { return formatFormula(formulaOf(full).ast, quoteSymbol, true); } catch { return full.slice(8); }
+  try { return formatFormula(formulaOf(full).ast, (s) => quoteSymbol(legFull(s)), true); } catch { return full.slice(8); }
 }
 
 /** The stored symbol for a parsed formula whose symbols are resolved to full symbols. */
@@ -237,6 +240,39 @@ export function detectFormula(text) {
   }
   const hasNumber = /(^|[-+*/(\s])(\d+(\.\d*)?|\.\d+)(?=$|[-+*/)\s])/.test(s);
   return { ...f, ambiguous: !strong && !hasNumber };
+}
+
+/**
+ * The symbol under the caret in a formula's text: { start, end, symbol } (start/end: its span in the
+ * text, quotes included), or null on an operator, a number or empty space. A caret right before or
+ * after a symbol counts as on it. Never throws, so it works on half-typed text.
+ */
+export function symbolAt(text, caret) {
+  const s = String(text ?? '');
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '"' || c === "'") {
+      const close = s.indexOf(c, i + 1);
+      const stop = close < 0 ? s.length : close + 1;
+      if (caret >= i && caret <= stop) {
+        const v = s.slice(i + 1, close < 0 ? s.length : close).trim();
+        return v ? { start: i, end: stop, symbol: v.toUpperCase() } : null;
+      }
+      i = stop;
+      continue;
+    }
+    if (SYM_CHAR.test(c)) {
+      let j = i;
+      while (j < s.length && SYM_CHAR.test(s[j])) j++;
+      const word = s.slice(i, j);
+      if (caret >= i && caret <= j && !NUMBER.test(word)) return { start: i, end: j, symbol: word.toUpperCase() };
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return null;
 }
 
 /**

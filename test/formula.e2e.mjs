@@ -286,7 +286,7 @@ if (!process.versions.electron) {
 
       // 8. Editing: the title opens the search with the formula; bad input is refused in the app.
       await click('#symbol-btn');
-      check('clicking the title opens the search with the formula to edit', await until(`!document.querySelector('#search-modal').hidden && document.querySelector('#search-input').value === 'GC=F/SI=F'`),
+      check('clicking the title opens the search with the formula to edit', await until(`!document.querySelector('#search-modal').hidden && document.querySelector('#search-input').value === 'YAHOO:GC=F/YAHOO:SI=F'`),
         await run(`document.querySelector('#search-input').value`));
       await type('GC=F/(SI=F');
       check('bad input shows an in-app error row', await until(`(() => {

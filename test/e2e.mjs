@@ -182,6 +182,10 @@ app.whenReady().then(async () => {
     await wait(200);
     await run(`document.querySelector('#wl-rows .wl-sec .wl-sec-del').click()`);
     await wait(200);
+    const secAsk = await run(`document.querySelector('#confirm-msg')?.textContent || ''`);
+    check('deleting a section asks in the in-app dialog', secAsk.startsWith('Delete the section'), secAsk);
+    await run(`document.querySelector('[data-confirm="yes"]')?.click()`);
+    await wait(200);
     const wl2 = await wlOrder();
     check('drag back to the top; deleting the section keeps its symbols', JSON.stringify(wl2) === JSON.stringify(wl0), wl2.slice(0, 3).join(' '));
     await run(`document.querySelector('.side-tabs [data-tab="markets"]').click()`);

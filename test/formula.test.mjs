@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   parseFormula, evaluate, evaluateRange, formatFormula, detectFormula, resolveFormula, formulaOf, formulaLabel,
-  formulaEditText, formulaSymbol, isFormula, guessSymbol, formulaBar, joinBars, upsertBars, applyTick, formulaQuote,
+  formulaEditText, formulaSymbol, symbolAt, isFormula, guessSymbol, formulaBar, joinBars, upsertBars, applyTick, formulaQuote,
   barKey, MAX_LEGS, MAX_LENGTH, FormulaError,
 } from '../public/js/formula.js';
 import { FormulaFeed } from '../public/js/formula-feed.js';
@@ -105,7 +105,7 @@ await ok('the stored symbol keeps sources, shows names and edits back to itself'
   assert.ok(isFormula(full) && isFormula('formula:a'));
   assert.deepEqual(formulaOf(full).legs, ['YAHOO:GC=F', 'YAHOO:ETH-USD']);
   assert.equal(formulaLabel(full, (s) => s.split(':')[1]), '(GC=F + ETH-USD)/2');
-  assert.equal(formulaEditText(full), '(GC=F + "ETH-USD")/2');
+  assert.equal(formulaEditText(full), '(YAHOO:GC=F + "YAHOO:ETH-USD")/2');
   // typing the edit text again gives the same stored symbol
   const again = await resolveFormula(detectFormula(formulaEditText(full)), search, () => null);
   assert.equal(again, full);
@@ -275,6 +275,20 @@ await ok('the formula feed fails with the leg\'s name, or when the legs never me
     createFeed: (s) => fakeFeed([bar(s === 'YAHOO:A' ? 86400 : 2 * 86400, 1, 1, 1, 1)]),
   });
   await assert.rejects(apart.loadInitial(), (e) => !/formula\.err/.test(e.message));
+});
+
+await ok('the symbol under the caret: its span, quotes included; none on operators or numbers', () => {
+  const at = (text, c) => { const r = symbolAt(text, c); return r && `${r.symbol}@${r.start}-${r.end}`; };
+  assert.equal(at('TSLA/AAPL', 0), 'TSLA@0-4');
+  assert.equal(at('TSLA/AAPL', 4), 'TSLA@0-4'); // right after TSLA
+  assert.equal(at('TSLA/AAPL', 5), 'AAPL@5-9'); // right before AAPL
+  assert.equal(at('TSLA / AAPL', 5), null); // on the operator, spaced
+  assert.equal(at('(gc=f+si=f)*2', 3), 'GC=F@1-5');
+  assert.equal(at('(gc=f+si=f)*2', 13), null); // the number 2
+  assert.equal(at('"btc-usd"/eth', 4), 'BTC-USD@0-9');
+  assert.equal(at('"btc-usd/eth', 4), 'BTC-USD/ETH@0-12'); // unclosed quote: never throws
+  assert.equal(at('YAHOO:TSLA/x', 3), 'YAHOO:TSLA@0-10');
+  assert.equal(at('', 0), null);
 });
 
 console.log(`formula: ${n} checks passed`);
