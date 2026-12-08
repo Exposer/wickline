@@ -39,6 +39,7 @@ import {
   setCommunityView, likeUrl, isOfficial, authorLabel,
 } from './community.js';
 import { settings, apiUrl, dataMode } from './env.js';
+import { futureBarsSetting } from './future-times.js';
 import { chosenZone, utcSuffix } from './time-display.js';
 import { tdCheckKey } from './twelvedata.js';
 import { checkForUpdate } from './update.js';
@@ -660,6 +661,7 @@ function openSettings() {
     const suffix = o.value === 'utc' ? '' : utcSuffix(o.value);
     o.textContent = suffix ? `(${suffix}) ${o.dataset.label}` : o.dataset.label;
   }
+  $('#set-future-bars').value = settings.futureBars;
   $('#set-td-key').value = settings.tdKey;
   $('#set-td-rate').value = settings.tdRate;
   $('#set-api').value = settings.apiBase;
@@ -758,7 +760,7 @@ settingsModal.addEventListener('mousedown', (e) => { if (e.target === settingsMo
 settingsModal.querySelector('.close').addEventListener('click', () => { settingsModal.hidden = true; });
 settingsModal.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); }); // Escape reaches the key handler, which closes it
 // A pop-out or another window changed the chart clock: reload it the way this window does after saving.
-addEventListener('storage', (e) => { if (e.key === 'wickline.chartTimeZone') location.reload(); });
+addEventListener('storage', (e) => { if (e.key === 'wickline.chartTimeZone' || e.key === 'wickline.futureBars') location.reload(); });
 $('#set-test').addEventListener('click', async () => {
   const status = $('#set-status');
   const key = $('#set-td-key').value.trim();
@@ -781,6 +783,7 @@ $('#settings-form').addEventListener('submit', async (e) => {
   settings.set('tdRate', Math.max(1, Math.round(Number($('#set-td-rate').value) || 8)));
   settings.set('apiBase', $('#set-api').value.trim());
   settings.set('chartTimeZone', $('#set-tz').value);
+  settings.set('futureBars', futureBarsSetting($('#set-future-bars').value));
   setLang($('#set-lang').value || null); // '' = follow the system
   settingsModal.hidden = true;
   location.reload(); // simplest way to reconnect every chart with the new sources

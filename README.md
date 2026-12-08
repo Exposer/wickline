@@ -96,6 +96,7 @@ A free, open-source charting platform.
 - **Display:**
   - Log or percent scale.
   - **Chart time** (⚙ → Chart time): the time axis, crosshair, replay clock and strategy tester in the exchange's own time (the default), your computer's, UTC, or a named zone, which the settings list shows with its distance from UTC. The status-bar clock and the panels' updated time follow it when you pick a zone; with exchange time they stay on the computer's clock. Daily and longer charts keep their session dates.
+  - **Future bars** (⚙ → Future bars): empty bars right of the last candle, 10 by default (0 turns them off, up to 500). The time axis shows their dates, so you can scroll there and place drawings at future times; a drawing keeps its exact time after a reload and once that candle exists. They follow the timeframe: daily charts skip weekends for markets closed then (crypto keeps all 7 days), intraday stock charts jump from the close to the next open, and months step by calendar month. They are time labels only: indicators, scripts, alerts, backtests and downloads never see them, and a replay shows none. The setting is also the empty margin a chart opens with.
   - **Compare** other symbols on the same chart.
   - A bar-close countdown.
   - Light and dark themes, with five presets (Crimson, Ember, Dusk, Signal, Ink).
@@ -499,6 +500,7 @@ Web app (public/, plain static files), in the window or any browser:
 | `build/icon.png`, `.github/workflows/release.yml` | App icon, and the workflow that builds Windows/macOS/Linux installers for each tagged release. |
 | `public/` | **The web app.** Static files only, no build step. |
 | `public/js/env.js` | Detects the server and holds the website version's data settings (Twelve Data key, rate, server URL). |
+| `public/js/future-times.js` | The time points of the empty future bars right of the last candle (timeframe steps, weekends, session hours), and the time math drawings use there. |
 | `public/js/twelvedata.js`, `yahoo-direct.js` | Website-version data (no server): the optional Twelve Data client with a built-in rate limiter, and Yahoo's live stream decoded in the browser. |
 | `public/js/datafeed.js` | History and live data for each exchange and source, symbol search, and live quote lists. |
 | `server.mjs`, `lib/` | The optional server: relays Yahoo and Nasdaq (which block browsers), caches responses, and shares one Yahoo stream connection with every open window. `lib/screener.mjs` scores stocks for the screener; `lib/news.mjs` and `lib/calendar.mjs` rank headlines and build the calendar; `lib/markets.mjs` handles stock markets outside the US; `lib/heatmap-markets.mjs` builds the heatmap's crypto and non-US maps. |

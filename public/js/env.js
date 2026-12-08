@@ -7,6 +7,7 @@
 //           Stocks come from Yahoo through it, no key needed.
 
 import { store } from './util.js';
+import { FUTURE_BARS_DEFAULT, futureBarsSetting } from './future-times.js';
 
 const listeners = new Set();
 
@@ -19,6 +20,8 @@ export const settings = {
   get tdRate() { return Number(store.get('tdRate', 8)) || 8; },
   /** The clock chart labels use: 'exchange' (the default), 'local', 'utc' or an IANA zone name. */
   get chartTimeZone() { return store.get('chartTimeZone', 'exchange'); },
+  /** Empty bars right of the last candle, with dates on the time axis (issue #31); 0: none. */
+  get futureBars() { return futureBarsSetting(store.get('futureBars', FUTURE_BARS_DEFAULT)); },
   set(key, value) {
     store.set(key, value);
     listeners.forEach((fn) => fn(key));

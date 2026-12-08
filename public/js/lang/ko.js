@@ -167,6 +167,8 @@ export default {
   'app.set.tzExchange': '거래소 시간',
   'app.set.tzLocal': '현지 시간',
   'app.set.tzUtc': 'UTC',
+  'app.set.futureBars': '미래 봉',
+  'app.set.futureBarsNote': '마지막 캔들 오른쪽의 빈 봉으로, 시간 축에 날짜가 표시되고 그곳에 그릴 수 있습니다. 0이면 꺼집니다.',
   'app.set.updates': 'Wickline 새 버전이 나오면 알려주기 (가끔 GitHub Releases를 확인하며, 사용자 정보는 전송하지 않습니다)',
   'app.set.version': '버전 {version}',
   'app.set.modeDesktop': '<b>데스크톱 앱: API 키 없이 모든 기능이 작동합니다.</b> 주식, ETF, 외환, 선물, 지수는 사용자의 인터넷 연결로 Yahoo에서 가져옵니다. 암호화폐는 거래소에서 직접 가져옵니다.',

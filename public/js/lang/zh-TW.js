@@ -167,6 +167,8 @@ export default {
   'app.set.tzExchange': '交易所時間',
   'app.set.tzLocal': '本地時間',
   'app.set.tzUtc': 'UTC',
+  'app.set.futureBars': '未來K線數',
+  'app.set.futureBarsNote': '最後一根K線右側的空白K線，時間軸上顯示其日期，可在其中繪圖。0 表示關閉。',
   'app.set.updates': 'Wickline 推出新版本時通知我（會不定期查詢 GitHub Releases，不會傳送任何關於你的資訊）',
   'app.set.version': '版本 {version}',
   'app.set.modeDesktop': '<b>桌面版：不需 API 金鑰即可使用所有功能。</b>股票、ETF、外匯、期貨與指數資料透過你自己的網路連線從 Yahoo 取得。加密貨幣資料直接來自交易所。',

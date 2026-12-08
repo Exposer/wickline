@@ -10,6 +10,7 @@ import { LABEL_TOOLS, labelPosDefault } from './point-editor.js';
 import { measurementStats, measurementText } from './measurement.js';
 import { avwapOf } from './avwap-settings.js';
 import { volumeProfile, vpOf } from './volume-profile.js';
+import { futureLogical, futureTime } from './future-times.js';
 
 export const TOOLS = {
   cursor: { label: t('draw.tool.cursor'), points: 0 },
@@ -163,6 +164,7 @@ export class DrawingLayer {
     this.key = null;
     this.bars = [];
     this.tfSec = 3600;
+    this.future = []; // empty time points after the last bar (setFuture)
     this.chart = null;
     this.series = null;
     this.drag = null;
@@ -225,6 +227,7 @@ export class DrawingLayer {
     this.clearMeasurement();
     this.key = symbolKey;
     this.tfSec = tfSec;
+    this.future = [];
     this.items = store.load(symbolKey).filter((d) => TOOLS[d.type]);
     this.pending = null;
     // Back on a symbol: its history still applies unless its drawings changed meanwhile (another chart).
@@ -235,6 +238,8 @@ export class DrawingLayer {
   }
 
   setBars(bars, tickSize) { this.bars = bars; if (tickSize != null) this.tickSize = tickSize; this._request?.(); }
+  /** The empty time points right of the last bar (issue #31): drawings there keep those exact times. */
+  setFuture(times) { this.future = times || []; this._request?.(); }
   setTheme(theme) { this.theme = theme; this._request?.(); }
 
   setTool(tool) {
@@ -525,7 +530,7 @@ export class DrawingLayer {
     const b = this.bars, n = b.length;
     if (!n) return 0;
     if (t <= b[0].time) return (t - b[0].time) / this.tfSec;
-    if (t >= b[n - 1].time) return n - 1 + (t - b[n - 1].time) / this.tfSec;
+    if (t >= b[n - 1].time) return futureLogical(n - 1, b[n - 1].time, this.future, t, this.tfSec);
     let lo = 0, hi = n - 1;
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1;
@@ -538,7 +543,7 @@ export class DrawingLayer {
     const b = this.bars, n = b.length;
     if (!n) return 0;
     if (l <= 0) return Math.round(b[0].time + l * this.tfSec);
-    if (l >= n - 1) return Math.round(b[n - 1].time + (l - (n - 1)) * this.tfSec);
+    if (l >= n - 1) return futureTime(n - 1, b[n - 1].time, this.future, l, this.tfSec);
     const i = Math.floor(l), f = l - i;
     return Math.round(b[i].time + f * (b[i + 1].time - b[i].time));
   }

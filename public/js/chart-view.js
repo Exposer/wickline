@@ -31,6 +31,8 @@ import { savedListHtml, bindSavedList, openPopover, closePopover, popoverOpen } 
 import { askConfirm } from './confirm-dialog.js';
 import { startDownload, whenDownloaded, formatBytes } from './history.js';
 import { chosenZone, clockSeconds, chartSeconds, crosshairText, tickText } from './time-display.js';
+import { settings as appSettings } from './env.js';
+import { futureTimes } from './future-times.js';
 
 const DAY = 86400;
 const FLUSH_MS = 100;        // live redraws at most ~10 times per second per chart
@@ -418,6 +420,9 @@ export class ChartView {
     this.chartEl = this.el.querySelector('.chart-host');
     // The clock the labels use, read once: the settings dialog reloads the page after saving.
     this.tzZone = chosenZone();
+    // Empty bars right of the last candle (issue #31), read once like the clock. They are also the
+    // right margin the chart opens with; with none, the old 10-bar margin stays (without dates).
+    this.futureBars = appSettings.futureBars;
 
     this.chart = LWC.createChart(this.chartEl, {
       ...chartOptions(currentTheme),
@@ -430,7 +435,7 @@ export class ChartView {
       },
       rightPriceScale: { borderColor: THEMES[currentTheme].border, scaleMargins: { top: 0.1, bottom: 0.12 } },
       timeScale: {
-        borderColor: THEMES[currentTheme].border, rightOffset: 10, barSpacing: 8, timeVisible: true, secondsVisible: false,
+        borderColor: THEMES[currentTheme].border, rightOffset: this.futureBars || 10, barSpacing: 8, timeVisible: true, secondsVisible: false,
         ...(this.tzZone ? { tickMarkFormatter: (t, type) => tickText(this.meta, t, this.tzZone, this.tf?.daily, type, locale) } : {}),
       },
     });
@@ -472,6 +477,13 @@ export class ChartView {
       styleFor: (tool) => templates.defaultStyle(tool),
     });
     this.countdown = new Countdown(this, { up: CANDLES.up, down: CANDLES.down });
+    // The future's time points: a series with no values on a hidden scale of its own, so only the
+    // time scale sees them (labels, crosshair, drawings). this.bars never holds them (syncFuture).
+    this.future = [];
+    this.futureKey = '';
+    this.futureSeries = this.chart.addSeries(LWC.LineSeries, {
+      priceScaleId: 'wl-future', lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false,
+    }, 0);
 
     VIEWS.add(this);
     this.bindEvents();
@@ -1469,6 +1481,7 @@ export class ChartView {
     try {
       for (const entry of [...this.live.values()]) this.removeIndicatorSeries(entry);
       if (this.main) {
+        this.clearFuture(); // set again by renderAll, after the new main series has the bars
         this.main.detachPrimitive(this.drawings);
         this.main.detachPrimitive(this.countdown);
         this.alertLines = []; this.extLine = null;
@@ -1596,6 +1609,10 @@ export class ChartView {
       return;
     }
     const i = this.indexAtOrBefore(utc + (this.meta.tzOffset || 0));
+    // Another chart's crosshair in its empty future (issue #31): past this chart's last candle too.
+    if (i === this.bars.length - 1 && utc + (this.meta.tzOffset || 0) >= this.bars[i].time + this.tf.sec) {
+      this.chart.clearCrosshairPosition(); this.updateLegend(null); return;
+    }
     const range = this.chart.timeScale().getVisibleLogicalRange();
     const offScreen = range && (i < Math.floor(range.from) || i > Math.ceil(range.to));
     if (i < 0 || offScreen) { this.chart.clearCrosshairPosition(); this.updateLegend(null); return; }
@@ -1877,6 +1894,7 @@ export class ChartView {
       f.close();
       if (this.replay) this.endReplay();
       this.bars = [];
+      this.clearFuture();
       this.main.setData([]);
       this.dataGen = (this.dataGen || 0) + 1; // a script run still pending is for the bars just dropped
       for (const entry of this.live.values()) {
@@ -2034,6 +2052,7 @@ export class ChartView {
     this.dirtyFrom = Infinity;
     if (this.state.chartType === 'heikin') this.ha = heikinAshi(this.bars);
     if (resetView || newBars) this.dataGen = (this.dataGen || 0) + 1; // other bars altogether (symbol, timeframe, a replay's window)
+    if (resetView || newBars) this.clearFuture(); // the old bars' future must not sit among the new bars
     this.main.setData(this.bars.map((_, i) => this.mainPoint(i)));
     for (const entry of this.live.values()) {
       // A script's lines hold the old bars until its worker answers. Cleared now, or their times stay on
@@ -2048,6 +2067,7 @@ export class ChartView {
     for (const e of this.compareEntries.values()) this.renderCompare(e);
     this.seriesLen = this.bars.length;
     this.drawings.setBars(this.bars, 10 ** -(this.meta?.precision ?? 2));
+    this.syncFuture();
     this.chart.applyOptions({ timeScale: { timeVisible: !this.tf.daily } });
     if (resetView && this.bars.length) this.resetView();
     this.updateLegend(this.lastCrosshair);
@@ -2069,7 +2089,43 @@ export class ChartView {
     for (const s of series) {
       try { s.priceScale().applyOptions({ autoScale: true }); } catch { /* series without a scale */ }
     }
-    this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(-5, n - 150), to: n + 10 });
+    this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(-5, n - 150), to: n + (this.futureBars || 10) });
+  }
+
+  /**
+   * Keeps `futureBars` empty time points after the last bar (issue #31), none while replaying (the
+   * replay must not show what comes next). Only a new last bar changes them: when it lands on the
+   * first empty point, one point is appended; otherwise the few points are set again.
+   */
+  syncFuture() {
+    if (!this.futureSeries) return;
+    const count = this.replay ? 0 : this.futureBars;
+    const last = this.bars[this.bars.length - 1];
+    const key = count && last ? `${this.tf.id}|${count}|${last.time}` : '';
+    if (key === this.futureKey) return;
+    const prev = this.future;
+    const next = key ? futureTimes(this.bars, this.tf, count, { crypto: this.isCrypto }) : [];
+    this.futureKey = key;
+    this.future = next;
+    const shifted = next.length > 0 && next.length === prev.length && last.time === prev[0]
+      && next.every((t, i) => i === next.length - 1 || t === prev[i + 1]);
+    try {
+      if (shifted) this.futureSeries.update({ time: next[next.length - 1] });
+      else this.futureSeries.setData(next.map((time) => ({ time })));
+    } catch (e) {
+      console.warn('Future time points:', e);
+      this.future = [];
+    }
+    this.drawings.setFuture(this.future);
+  }
+
+  /** Drops the empty future points (new bars on the way, or the main series rebuilt). */
+  clearFuture() {
+    if (!this.futureSeries || (!this.futureKey && !this.future.length)) return;
+    this.futureKey = '';
+    this.future = [];
+    this.futureSeries.setData([]);
+    this.drawings.setFuture([]);
   }
 
   /** The "go to the latest candle" button: shown while the newest candle is off the right edge (issue #7). */
@@ -2205,6 +2261,7 @@ export class ChartView {
       console.warn('Live update fell back to a full redraw:', e);
       this.renderAll(false);
     }
+    this.syncFuture(); // a new bar moves the empty future along; a tick inside the last bar does nothing
     this.drawings.setBars(this.bars, 10 ** -(this.meta?.precision ?? 2));
     this.updateLegend(this.lastCrosshair);
     this.updateQuickTrade();

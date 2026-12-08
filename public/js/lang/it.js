@@ -167,6 +167,8 @@ export default {
   'app.set.tzExchange': 'Ora della borsa',
   'app.set.tzLocal': 'Ora locale',
   'app.set.tzUtc': 'UTC',
+  'app.set.futureBars': 'Barre future',
+  'app.set.futureBarsNote': 'Barre vuote a destra dell’ultima candela, con le date sull’asse del tempo e spazio per disegnare. 0 lo disattiva.',
   'app.set.updates': 'Avvisami quando esce una nuova versione di Wickline (interroga ogni tanto GitHub Releases; non viene inviato nulla su di te)',
   'app.set.version': 'Versione {version}',
   'app.set.modeDesktop': '<b>App desktop: tutto funziona senza chiave API.</b> Azioni, ETF, forex, future e indici arrivano da Yahoo tramite la tua connessione. Le crypto arrivano direttamente dagli exchange.',
