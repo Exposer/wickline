@@ -29,5 +29,6 @@ export function applyEntryVisibility(entry) {
   for (const line of entry.levelLines || []) line.applyOptions({ lineVisible: shown });
   for (const { prim } of entry.fillPrims || []) prim.setHidden(!shown);
   entry.tradeLines?.setHidden(!shown);
+  entry.drawPrim?.setHidden(!shown);
   syncMarkers(entry);
 }
