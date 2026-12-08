@@ -661,7 +661,8 @@ export class ChartView {
       canStart: () => !this.destroyed && !this.rebuilding && !this.replayPick && !this.drag && !!this.main && this.bars.length > 0
         && this.drawings.tool === 'cursor' && !this.drawings.pending && !this.drawings.drag && !this.drawings.measuring
         && !this.drawings.erasing && !this.shiftMeasure?.session && this.q('.overlay.loading').hidden,
-      inside: (e) => !!this.plotPoint(e),
+      // A hold on an alert line belongs to the alert (click to select, drag to move), not to the readout.
+      inside: (e) => !!this.plotPoint(e) && !this.alertLineHit(e),
       show: (e) => this.inspectBarAt(e),
       end: () => this.endBarInspect(),
     });

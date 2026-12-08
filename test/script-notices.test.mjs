@@ -26,7 +26,7 @@ ok('worker and page independently bound notice counts and plain strings', () => 
   assert.equal(r.ok, true); assert.equal(r.result.notices.length, 20);
   assert.equal(r.result.notices[0].key.length, 80); assert.equal(r.result.notices[0].text.length, 200);
   const over = run(`for(let i=0;i<21;i++)notify('k','text');`);
-  assert.equal(over.ok, false); assert.match(over.error, /20 notices/);
+  assert.equal(over.ok, true, 'extra notices are dropped, the script keeps running'); assert.equal(over.result.notices.length, 20);
   const clean = sanitizeResult({ notices: Array(30).fill({ key: 'x'.repeat(100), text: 'y'.repeat(300), extra: {} }) }, { bars: 4 });
   assert.equal(clean.notices.length, 20); assert.deepEqual(clean.notices[0], { key: 'x'.repeat(80), text: 'y'.repeat(200) });
   assert.deepEqual(sanitizeResult({ notices: [{ key: '', text: 'x' }, { key: 'k', text: 1 }, null] }, { bars: 4 }).notices, []);

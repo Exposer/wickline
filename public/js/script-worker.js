@@ -190,7 +190,7 @@ function run({ code, data, inputs = {}, ctx = {} }) {
     draw: createDrawingApi(n, out.drawings, safeColor, !!ctx.noPlots),
     notify(key, text) {
       if (ctx.noPlots) return;
-      if (out.notices.length >= NOTICE_LIMITS.perRun) throw new Error(`notify(): at most ${NOTICE_LIMITS.perRun} notices per run`);
+      if (out.notices.length >= NOTICE_LIMITS.perRun) return; // extra notices are dropped; the script keeps running
       if (typeof key === 'string' && key.length && typeof text === 'string') {
         out.notices.push({ key: key.slice(0, NOTICE_LIMITS.key), text: text.slice(0, NOTICE_LIMITS.text) });
       }
