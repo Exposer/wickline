@@ -3,7 +3,8 @@ import { isServerMode } from './env.js';
 import { CRYPTOCAP_IDS, cryptocapRow, searchCryptocap } from './cryptocap.js';
 import { $, esc } from './util.js';
 import { t, lang } from './i18n.js';
-import { mergeResults, parseSymbolList } from './symbol-list.js';
+import { mergeResults, parseSymbolList, pickMatch } from './symbol-list.js';
+import { detectFormula, formatFormula, resolveFormula } from './formula.js';
 
 /** Every source's results for a query, merged and ranked like the search box shows them. */
 export async function searchAll(q) {
@@ -145,9 +146,29 @@ export class SymbolSearch {
   render(q) {
     // Empty: the popular symbols, then crypto market cap and dominance in a section of their own.
     const rows = q ? mergeResults([this.yahoo, this.crypto, searchCryptocap(q)], q) : [...POPULAR, ...CRYPTOCAP_IDS.map(cryptocapRow)];
+    // A formula (GC=F/SI=F, issue #69): "Chart formula" first, or after the results when the text is
+    // more likely a ticker with a dash (BTC-USD). Text that doesn't read as one says why, first.
+    const formula = q ? detectFormula(q) : null;
+    if (formula?.error) rows.unshift({ formulaError: formula.error });
+    else if (formula) {
+      const row = { formula, full: '' };
+      if (formula.ambiguous) rows.push(row); else rows.unshift(row);
+    }
     this.rows = rows;
     let html = q ? '' : `<div class="sr-section">${t('search.popular')}</div>`;
     rows.forEach((r, i) => {
+      if (r.formulaError) {
+        html += `<div class="sr-row sr-formula sr-formula-error" data-i="${i}" role="alert">
+          <span class="sr-ticker">${esc(t('formula.row'))}</span><span class="sr-name">${esc(r.formulaError)}</span></div>`;
+        return;
+      }
+      if (r.formula) {
+        html += `<div class="sr-row sr-formula" data-i="${i}">
+          <span class="sr-ticker">${esc(t('formula.chart'))}</span>
+          <span class="sr-name sr-expr">${esc(formatFormula(r.formula.ast, (x) => x, true))}</span>
+          <span class="sr-type">${esc(t('formula.hint', { n: r.formula.symbols.length }))}</span></div>`;
+        return;
+      }
       if (!q && i === POPULAR.length) html += `<div class="sr-section">${t('search.cryptocap')}</div>`;
       const src = sourceOf(r);
       // Crypto rows: the exchange is the source. Others: the exchange, then where the data comes from.
@@ -206,8 +227,22 @@ export class SymbolSearch {
   pick(i) {
     const r = this.rows[i];
     if (!r) return;
+    if (r.formulaError) { this.input.focus(); return; } // the row already says what is wrong
+    if (r.formula) { this.pickFormula(r.formula); return; }
     this.close();
     this.onSelect(r.full, this.mode);
+  }
+
+  /** Looks each symbol of the formula up like the search box would, then opens the formula. */
+  async pickFormula(parsed) {
+    const seq = ++this.seq;
+    clearTimeout(this.yahooTimer);
+    this.rows = [];
+    this.list.innerHTML = `<div class="sr-empty">${esc(t('formula.resolving'))}</div>`;
+    const full = await resolveFormula(parsed, searchAll, pickMatch);
+    if (seq !== this.seq || !this.isOpen) return;
+    this.close();
+    this.onSelect(full, this.mode);
   }
 
   pickRaw(text) {

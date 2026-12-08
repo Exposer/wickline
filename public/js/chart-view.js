@@ -2008,9 +2008,10 @@ export class ChartView {
    */
   askHistory(ask, { resume = null, noThanks = null } = {}) {
     const box = this.q('.hist-ask');
-    box.querySelector('.ha-text').textContent = t('hist.ask', { size: formatBytes(ask.bytes, locale), symbol: this.ticker, tf: this.tf.id });
+    // ask.symbol: one symbol of a formula chart, whose history is what downloads.
+    box.querySelector('.ha-text').textContent = t('hist.ask', { size: formatBytes(ask.bytes, locale), symbol: ask.symbol ? displayTicker(ask.symbol) : this.ticker, tf: this.tf.id });
     box.hidden = false;
-    this.histAsk = { ask, resume, noThanks, symbol: this.state.symbol, tf: this.tf.id };
+    this.histAsk = { ask, resume, noThanks, symbol: ask.symbol || this.state.symbol, chart: this.state.symbol, tf: this.tf.id };
   }
 
   async answerHistory(yes) {
@@ -2022,7 +2023,7 @@ export class ChartView {
     try {
       const { id } = await startDownload(a.symbol, a.tf, a.ask.from, a.ask.to ?? null);
       const state = await whenDownloaded(id);
-      if (state === 'done' && this.state.symbol === a.symbol && this.tf.id === a.tf) a.resume?.();
+      if (state === 'done' && this.state.symbol === a.chart && this.tf.id === a.tf) a.resume?.();
     } catch (e) {
       this.hooks.onReplay?.(this, 'notice', e.message);
     }

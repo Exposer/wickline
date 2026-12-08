@@ -26,6 +26,7 @@ import {
   loadWatchlists, addList, renameList, removeList, updateList, nextSort,
 } from './watchlist.js';
 import { resolveSymbols, addSymbols, bulkAddNotice } from './symbol-list.js';
+import { isFormula, formulaEditText } from './formula.js';
 import { MarketBrowser } from './market-browser.js';
 import { MARKET_GROUPS } from './markets.js';
 import { AlertManager, CONDITIONS, alertText, chime } from './alerts.js';
@@ -236,7 +237,7 @@ function createView(state) {
     onDrawingHistory: (x) => { if (x === activeView) syncDrawingHistory(); },
     onMaximize: (x) => setMaximized(maximized === x ? null : x),
     onPopout: popout,
-    onSearch: (x) => { setActive(x); search.open('open'); },
+    onSearch: (x) => { setActive(x); openSymbolSearch(x); },
     onEditScript: (x, id) => { if (id) editor.edit(id); },
     onSettings: () => openSettings(),
     onCreateAlert: (x, price) => openAlertDialog(x.state.symbol, price, x.meta.precision),
@@ -605,7 +606,8 @@ function syncHeader() {
   $('#rp-btn').classList.toggle('on', !!(v.replay || v.replayPick));
   $('#rp-btn').title = v.replay || v.replayPick ? t('app.hdr.rpExit') : t('app.hdr.rpTip');
   const src = SOURCES[v.source];
-  $('#source').textContent = src?.crypto
+  $('#source').textContent = v.source === 'FORMULA' ? t('formula.sourceNote')
+    : src?.crypto
     ? t('app.src.crypto', { name: src.name })
     : modeNow === 'static'
       ? t('app.src.static')
@@ -1759,7 +1761,12 @@ const search = new SymbolSearch({
     toast(bulkAddNotice({ added: added.length, skipped, missing }), 6000);
   },
 });
-$('#symbol-btn').addEventListener('click', () => search.open('open'));
+/** The symbol search for a chart: a formula chart's opens with its formula, to change it (#69). */
+function openSymbolSearch(v = activeView) {
+  const sym = v?.state.symbol;
+  search.open('open', isFormula(sym) ? formulaEditText(sym) : '');
+}
+$('#symbol-btn').addEventListener('click', () => openSymbolSearch());
 
 // ---------------------------------------------------------------------------
 // Keyboard

@@ -742,7 +742,13 @@ body.popout .hide-popout { display: none; }
 .sr-badge[data-src="twelvedata"] { --src: #14B8A6; }
 .sr-badge[data-src="cmc"] { --src: #3861FB; }
 .sr-empty { padding: 18px 12px; color: var(--muted); }
+.sr-row.sr-formula { grid-template-columns: auto minmax(0, 1fr) auto; }
+.sr-formula .sr-ticker { color: var(--accent-text); }
+.sr-formula .sr-expr { font-family: var(--mono); color: var(--text-strong); }
+.sr-row.sr-formula-error { grid-template-columns: auto minmax(0, 1fr); cursor: default; }
+.sr-formula-error .sr-ticker, .sr-formula-error .sr-name { color: var(--down); }
 .search-foot { padding: 10px 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.search-foot + .search-foot { border-top: 0; padding-top: 0; }
 
 .ind-card { width: min(780px, 100%); height: 72vh; }
 .ind-body { flex: 1; display: flex; min-height: 0; border-top: 1px solid var(--border); }

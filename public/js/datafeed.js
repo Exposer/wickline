@@ -7,6 +7,7 @@
 //            server, or Twelve Data (visitor's free key) + Yahoo's live stream on a static site
 //  CRYPTOCAP crypto market cap and dominance (TOTAL, BTC.D…), daily, from CoinMarketCap through
 //            the server — see cryptocap.js
+//  FORMULA   a formula of other symbols (GC=F/SI=F), computed from their feeds — see formula.js
 
 import { apiUrl, dataMode } from './env.js';
 import { historyReady, cryptoOlder, cryptoWindow, yahooOlder, prefetchHistory } from './history.js';
@@ -17,6 +18,8 @@ import { t } from './i18n.js';
 import { tfById, basePlan, aggregateUtc, groupBars, utcBucket, sessionStart, overnightStart, multiBase, multiKey, groupMulti, skipsWeekends } from './timeframes.js';
 import { EXCHANGE_SOURCES, isExchangeSource, ExchangeFeed, exchangeMarket, exchangeList, streamExchangeQuotes } from './crypto-exchanges.js';
 import { CryptocapFeed, streamCryptocapQuotes } from './cryptocap.js';
+import { isFormula, formulaOf, formulaLabel, formulaQuote } from './formula.js';
+import { FormulaFeed } from './formula-feed.js';
 
 // Any timeframe works (see timeframes.js); these are the ones the app has always had.
 export const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1D', '1W', '1M'].map(tfById);
@@ -29,6 +32,7 @@ export const SOURCES = {
   ...EXCHANGE_SOURCES,
   CRYPTOCAP: { name: 'CoinMarketCap', crypto: false },
   YAHOO: { name: 'Yahoo Finance', crypto: false },
+  FORMULA: { get name() { return t('formula.source'); }, crypto: false }, // follows the UI language
 };
 
 export function parseSymbol(full) {
@@ -39,12 +43,16 @@ export function parseSymbol(full) {
 
 /** Ticker as shown to people, e.g. BTCUSDT.P for a perpetual. */
 export function displayTicker(full) {
+  if (isFormula(full)) return formulaLabel(full, displayTicker);
   const { source, ticker } = parseSymbol(full);
   return ticker + (SOURCES[source]?.suffix || '');
 }
 
 export const sourceName = (full) => SOURCES[parseSymbol(full).source]?.name || 'Yahoo Finance';
-export const isCryptoSymbol = (full) => !!SOURCES[parseSymbol(full).source]?.crypto;
+export const isCryptoSymbol = (full) => {
+  if (!isFormula(full)) return !!SOURCES[parseSymbol(full).source]?.crypto;
+  try { return formulaOf(full).legs.every((leg) => !!SOURCES[parseSymbol(leg).source]?.crypto); } catch { return false; }
+};
 
 /** Seconds to add to UTC so intraday crypto bars show in the viewer's local time. */
 const localOffset = () => -new Date().getTimezoneOffset() * 60;
@@ -813,6 +821,8 @@ class MultiFeed {
 export function createFeed(symbol, tf) {
   const base = multiBase(tf);
   if (base) return new MultiFeed(createFeed(symbol, base), tf);
+  // A formula of several days is the daily formula grouped, so every leg shares one grid.
+  if (isFormula(symbol)) return new FormulaFeed(symbol, tf, { createFeed, legName: displayTicker });
   const { source, ticker } = parseSymbol(symbol);
   if (source === 'BINANCE' || source === 'BINANCEF') return new BinanceFeed(source, ticker, tf);
   if (source === 'COINBASE') return new CoinbaseFeed(ticker, tf);
@@ -990,7 +1000,12 @@ export async function loadUniverse(id) {
  */
 export class QuoteStream {
   constructor(onQuote, { useCredits = false } = {}) {
-    this.onQuote = onQuote;
+    this.userQuote = onQuote;
+    // Every source reports through this; a formula's legs are computed into its own quote (route).
+    this.onQuote = (full, q) => this.route(full, q);
+    this.formulas = new Map(); // a leg's full symbol -> [{ entry, i }] of the formulas using it
+    this.direct = new Set(); // the symbols asked for
+    this.last = new Map(); // full symbol -> its last quote (a formula's legs keep theirs across restarts)
     this.useCredits = useCredits;
     this.sockets = [];
     this.timers = [];
@@ -1018,10 +1033,29 @@ export class QuoteStream {
     this.unsubs.forEach((u) => u());
     this.unsubs = [];
 
-    const by = {};
+    // A formula streams its legs' quotes (each leg once, shared with the list's own symbols).
+    this.formulas = new Map();
+    const wanted = new Set();
     for (const s of this.symbols) {
+      if (!isFormula(s)) { wanted.add(s); continue; }
+      let f;
+      try { f = formulaOf(s); } catch { continue; }
+      // A leg's last quote counts right away: a streamed price isn't sent again by the next poll.
+      const entry = { full: s, ast: f.ast, quotes: f.legs.map((leg) => this.last.get(leg) || null) };
+      f.legs.forEach((leg, i) => {
+        if (!this.formulas.has(leg)) this.formulas.set(leg, []);
+        this.formulas.get(leg).push({ entry, i });
+        wanted.add(leg);
+      });
+      const fq = formulaQuote(entry.ast, entry.quotes);
+      if (fq) queueMicrotask(() => { if (gen === this.gen) this.userQuote(s, fq); });
+    }
+    for (const k of this.last.keys()) if (!wanted.has(k)) this.last.delete(k);
+    this.direct = new Set(this.symbols);
+    const by = {};
+    for (const s of wanted) {
       const { source, ticker } = parseSymbol(s);
-      (by[source] ||= []).push(ticker);
+      if (!(by[source] ||= []).includes(ticker)) by[source].push(ticker);
     }
     for (const src of ['BINANCE', 'BINANCEF']) if (by[src]) this.startBinance(src, by[src], gen);
     if (by.COINBASE) this.startCoinbase(by.COINBASE, gen);
@@ -1033,6 +1067,19 @@ export class QuoteStream {
 
   emit(full, price, open) {
     this.onQuote(full, { price, change: open ? ((price - open) / open) * 100 : null });
+  }
+
+  /** A source's quote: to the listener (unless it's only a formula's leg), and into the formulas using it. */
+  route(full, q) {
+    const deps = this.formulas.get(full);
+    this.last.set(full, q);
+    if (!deps || this.direct.has(full)) this.userQuote(full, q);
+    if (!deps) return;
+    for (const { entry, i } of deps) {
+      entry.quotes[i] = q;
+      const fq = formulaQuote(entry.ast, entry.quotes);
+      if (fq) this.userQuote(entry.full, fq);
+    }
   }
 
   startBinance(src, tickers, gen) {

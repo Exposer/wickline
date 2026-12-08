@@ -42,6 +42,7 @@ export function newsSymbol(full) {
   const [src, raw = ''] = full.includes(':') ? full.split(':') : ['YAHOO', full];
   if (src === 'YAHOO') return raw.toUpperCase();
   if (src === 'CRYPTOCAP') return ''; // the whole crypto market (TOTAL, BTC.D…): no single coin's news
+  if (src.toUpperCase() === 'FORMULA') return ''; // a formula of several symbols (#69): no news of its own
   return raw.toUpperCase().replace(/[-/]?(USDT|USDC|BUSD|FDUSD|USD|EUR|BTC)$/, '') || raw.toUpperCase();
 }
 

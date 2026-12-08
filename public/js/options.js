@@ -9,6 +9,7 @@ import { apiUrl, dataMode } from './env.js';
 import { $, esc, numberFormat, store, fixed } from './util.js';
 import { t, locale } from './i18n.js';
 import { appZone, instantText } from './time-display.js';
+import { isFormula } from './formula.js';
 
 const CONTRACT = /^YAHOO:([A-Z][A-Z0-9.]{0,6}?)(\d{6})([CP])(\d{8})$/;
 // Option roots that aren't the underlying's ticker: index options (weeklies too) and share classes.
@@ -328,6 +329,7 @@ export class OptionsPanel {
     const gen = ++this.gen;
     const symbol = this.symbol;
     if (!symbol) { this.body.innerHTML = `<div class="st-empty"><b>${esc(t('opt.noChart'))}</b></div>`; return; }
+    if (isFormula(symbol)) { this.clearTools(); this.body.innerHTML = `<div class="st-empty"><b>${esc(t('formula.noOptions'))}</b></div>`; return; }
     // Hidden (minimised or covered): no fetching or drawing until visibilitychange says it's back.
     this.stalled = document.hidden;
     if (this.stalled) return;
