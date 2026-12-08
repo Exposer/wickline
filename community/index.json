@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-06T12:04:56Z",
+  "updated": "2026-12-08T16:53:00Z",
   "scripts": [
     {
       "id": "wickline-ema-cross-signals",
@@ -386,6 +386,27 @@
       "file": "scripts/62-ema-21-55-100-200.js",
       "size": 780,
       "sha256": "ad5d92845e70962bc1e72206e5bdd584b5908ad33b5fe4a030be9fa24bf32afc"
+    },
+    {
+      "id": "73-rsi-with-smoothing",
+      "issue": 73,
+      "name": "RSI with Smoothing",
+      "description": "Relative Strength Index with smoothing options",
+      "kind": "indicator",
+      "tags": [
+        "rsi",
+        "ema",
+        "bollinger",
+        "sma",
+        "wma"
+      ],
+      "author": "zhehinnn",
+      "created": "2026-12-08T16:52:32Z",
+      "updated": "2026-12-08T16:53:00Z",
+      "likes": 0,
+      "file": "scripts/73-rsi-with-smoothing.js",
+      "size": 6029,
+      "sha256": "5a85a57e0895fbc1cdfbdc82e858a7f30824ba6dceedeb790e74c1a930aabd35"
     }
   ]
 }
