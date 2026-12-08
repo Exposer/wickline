@@ -109,5 +109,7 @@ jobs:
             echo 'Every file is built by GitHub Actions straight from the public code. To check a download, compare its SHA-256 with this list (Windows: `certutil -hashfile <file> SHA256`; Mac and Linux: `shasum -a 256 <file>`), or look it up on VirusTotal:'
             echo
             while read -r h f; do f="${f#\*}"; echo "- \`$f\`: \`$h\` ([VirusTotal](https://www.virustotal.com/gui/file/$h))"; done < SHA256SUMS.txt
+            echo
+            echo "Code signing policy and privacy: https://github.com/$GITHUB_REPOSITORY#code-signing-policy"
           } >> notes.md
           gh release edit "v$V" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
