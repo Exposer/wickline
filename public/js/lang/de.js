@@ -1638,6 +1638,8 @@ export default {
   'scr.overflow.more': { one: '{n} Beschriftung braucht mehr Platz; Liste aufklappen oder hineinzoomen', other: '{n} Beschriftungen brauchen mehr Platz; Liste aufklappen oder hineinzoomen' },
   'scr.overflow.price': 'Preis: {price} · Zeit: {time} · Farbe: {color}',
   'scr.overflow.vline': 'Beschriftung einer vertikalen Linie · Zeit: {time} · Farbe: {color}',
+  'scr.notice': '{script} · {ticker}: {text}',
+  'scr.noticeMore': { one: '{script} · {ticker}: {text} (+{n} weitere)', other: '{script} · {ticker}: {text} (+{n} weitere)' },
   'scr.tpl.strategy': 'Strategie: {name}',
   'scr.tpl.blank': 'Leerer Indikator',
   'scr.tpl.emaCrossSignals': 'EMA-Kreuzungspfeile (kein Backtest)',

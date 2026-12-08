@@ -71,3 +71,18 @@ So an older app shows that message instead of `draw is not defined`. Scripts you
 ## Community check
 
 The community check runs the script's real worker output through the same sanitizer as the chart. Drawings count as output only when they have a series to attach to: `overlay: true`, or a `plot()` for the script's own pane. Invalid drawings and logs don't count. The existing plot/marker checks and sandbox permissions are unchanged.
+
+## Notices
+
+```js
+if (close[n - 1] > asiaHigh) notify(`asia-high-${time[n - 1]}`, 'Asia high broken');
+```
+
+`notify(key, text)` shows a toast in the app. It is never an OS notification, a network request or a trading alert, and asks for no browser permission.
+
+- Each toast names the script and the symbol, like `ICT Pro · AAPL: Asia high broken`.
+- At most 20 notices per run; keys up to 80 characters, messages up to 200.
+- Only new events on later live updates show. The first run, changes to settings, code, symbol, timeframe or history, restarts, replay and hidden indicators show none, and the same bar/key pair shows once.
+- All new notices from one run are one toast (`… (+2 more)`).
+- Each script gets at most 3 toasts a minute, counted across every chart it runs on. Notices beyond that are held back and counted in the script's next toast, so one script can't flood the screen.
+- Date-range backtests ignore `notify`.

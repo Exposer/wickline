@@ -1638,6 +1638,8 @@ export default {
   'scr.overflow.more': '{n} 個のラベルを表示する余裕がありません。この一覧を開くか、ズームインしてください',
   'scr.overflow.price': '価格: {price} · 時刻: {time} · 色: {color}',
   'scr.overflow.vline': '縦線のキャプション · 時刻: {time} · 色: {color}',
+  'scr.notice': '{script} · {ticker}：{text}',
+  'scr.noticeMore': '{script} · {ticker}：{text}（ほか {n} 件）',
   'scr.tpl.strategy': 'ストラテジー：{name}',
   'scr.tpl.blank': '空のインジケーター',
   'scr.tpl.emaCrossSignals': 'EMAクロスの矢印（バックテストなし）',

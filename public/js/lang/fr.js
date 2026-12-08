@@ -1638,6 +1638,8 @@ export default {
   'scr.overflow.more': { one: '{n} étiquette manque de place ; dépliez cette liste ou zoomez', other: '{n} étiquettes manquent de place ; dépliez cette liste ou zoomez' },
   'scr.overflow.price': 'Prix : {price} · Heure : {time} · Couleur : {color}',
   'scr.overflow.vline': 'Légende de ligne verticale · Heure : {time} · Couleur : {color}',
+  'scr.notice': '{script} · {ticker} : {text}',
+  'scr.noticeMore': { one: '{script} · {ticker} : {text} (+{n} autre)', other: '{script} · {ticker} : {text} (+{n} autres)' },
   'scr.tpl.strategy': 'Stratégie : {name}',
   'scr.tpl.blank': 'Indicateur vierge',
   'scr.tpl.emaCrossSignals': 'Flèches de croisement d’EMA (sans backtest)',

@@ -10,6 +10,7 @@
 
 import { cleanDrawing, DRAW_LIMITS } from './script-drawings-data.js';
 import { cleanVersion } from './script-version.js';
+import { cleanNotices } from './script-notices.js';
 
 const STYLES = ['line', 'histogram', 'dots', 'step'];
 const SHAPES = ['arrowUp', 'arrowDown', 'circle', 'square'];
@@ -182,7 +183,8 @@ export function sanitizeResult(r, { bars } = {}) {
     return true;
   });
   budget.spend(drawings.length * 20 + drawings.filter((v) => v.type === 'table').reduce((a, v) => a + v.rows.reduce((s, row) => s + row.length, 0), 0));
-  const out = { meta, inputs, plots, hlines, fills, consts, markers, logs, drawings };
+  const notices = cleanNotices(o.notices);
+  const out = { meta, inputs, plots, hlines, fills, consts, markers, logs, drawings, notices };
   if (o.strategy && typeof o.strategy === 'object') out.strategy = sanitizeReport(o.strategy, n, budget);
   return out;
 }

@@ -6,6 +6,7 @@ import { runBacktest } from './backtest.js';
 import { LIMITS, normalizeColorInput, normalizeTimeInput, validInputKey, markerSize, safeColor } from './script-sanitize.js';
 import { usesUtcTime } from './script-time.js';
 import { createDrawingApi } from './script-drawings-data.js';
+import { NOTICE_LIMITS } from './script-notices.js';
 import { cleanVersion, tooOld } from './script-version.js';
 
 // Scripts can be shared publicly, so take away everything that reaches the network, the app's
@@ -90,7 +91,7 @@ function run({ code, data, inputs = {}, ctx = {} }) {
 
   const out = {
     meta: { name: 'Untitled script', short: '', overlay: false, precision: null },
-    inputs: [], plots: [], hlines: [], fills: [], markers: [], consts: {}, drawings: [],
+    inputs: [], plots: [], hlines: [], fills: [], markers: [], consts: {}, drawings: [], notices: [],
   };
 
   const toSeries = (v, what) => {
@@ -187,6 +188,13 @@ function run({ code, data, inputs = {}, ctx = {} }) {
   const api = {
     strategy,
     draw: createDrawingApi(n, out.drawings, safeColor, !!ctx.noPlots),
+    notify(key, text) {
+      if (ctx.noPlots) return;
+      if (out.notices.length >= NOTICE_LIMITS.perRun) throw new Error(`notify(): at most ${NOTICE_LIMITS.perRun} notices per run`);
+      if (typeof key === 'string' && key.length && typeof text === 'string') {
+        out.notices.push({ key: key.slice(0, NOTICE_LIMITS.key), text: text.slice(0, NOTICE_LIMITS.text) });
+      }
+    },
     // data
     open, high, low, close, volume, time, time_utc, hl2, hlc3, ohlc4, n,
     bar_index: Array.from({ length: n }, (_, i) => i),
@@ -323,7 +331,7 @@ function run({ code, data, inputs = {}, ctx = {} }) {
   }
   // A backtest over a date range shows only its report: a value per bar for each plot would be a lot
   // of memory over a million bars, for lines nobody sees.
-  if (ctx.noPlots) { out.plots = []; out.fills = []; out.drawings = []; }
+  if (ctx.noPlots) { out.plots = []; out.fills = []; out.drawings = []; out.notices = []; }
   return { ok: true, result: { ...out, logs } };
 }
 

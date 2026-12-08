@@ -22,6 +22,7 @@ import { canRunCommunity } from './community.js';
 import { LIMITS, coerceParams, normalizeColorInput, safeColor, validInputKey } from './script-sanitize.js';
 import { positionSettingsPanel, readSettingsInput, renderSettingsInputs, settingsKeydown, settingsLayout } from './script-settings.js';
 import { ScriptDrawings } from './script-drawings.js';
+import { collectScriptNotices } from './script-notices.js';
 import { esc, formatNumber, formatVolume, uid, withAlpha, fixed, decimalComma, store } from './util.js';
 import { t, lang, locale } from './i18n.js';
 import { createTemplates, drawingStyleOf, stylePatch } from './templates.js';
@@ -1040,6 +1041,7 @@ export class ChartView {
 
   removeEntrySeries(entry) {
     this.clearScriptDrawings(entry);
+    entry.noticeState = null;
     const was = this.rebuilding;
     this.rebuilding = true;
     try {
@@ -1126,6 +1128,7 @@ export class ChartView {
     entry.lastRun = performance.now();
     const times = this.bars.map((b) => b.time);
     const dataGen = this.dataGen;
+    const noticeScope = JSON.stringify([script.code, entry.inst.params, this.state.symbol, this.tf.id, dataGen, times[0]]);
     engine().run(script.code, this.bars, entry.inst.params, { tfSec: this.tf.sec, symbol: this.state.symbol, tzOffset: this.meta.tzOffset, strategy: entry.inst.strategy }, entry.inst.scriptId)
       .then((res) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
@@ -1134,10 +1137,18 @@ export class ChartView {
         entry.error = null;
         entry.name = script.name;
         this.applyScriptResult(entry, res, times, hadError);
+        // The notice extension is optional on legacy results; ordinary plot runs need none of it.
+        if (Array.isArray(res.notices)) {
+          entry.noticeState = collectScriptNotices(entry.noticeState, noticeScope, times.at(-1), res.notices,
+            !!this.replay || isHidden(entry.inst) || !!entry.offChart);
+          // One toast per run, however many notices it has; the app names the script and limits the rate.
+          if (entry.noticeState.pending.length) this.hooks.onScriptNotices?.(this, entry, entry.noticeState.pending);
+        } else entry.noticeState = null;
       })
       .catch((err) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
         this.clearScriptDrawings(entry);
+        entry.noticeState = null;
         if (err.restarted) { entry.again = true; return; } // another script hung; just try again
         entry.halted = !!err.halted; // timed out (scripts.js); the message is in the UI language
         entry.error = err.line ? t('chart.err.scriptLine', { line: err.line, message: err.message }) : err.message;
@@ -1799,6 +1810,7 @@ export class ChartView {
       for (const entry of this.live.values()) {
         for (const { api } of entry.series) api.setData([]);
         this.clearScriptDrawings(entry);
+        entry.noticeState = null;
       }
       this.seriesLen = 0;
       this.drawings.setContext(this.state.symbol, tf.sec);
@@ -1957,6 +1969,7 @@ export class ChartView {
       if ((resetView || newBars) && entry.script) {
         for (const { api } of entry.series) api.setData([]);
         this.clearScriptDrawings(entry);
+        entry.noticeState = null;
       }
       this.computeAndSet(entry);
     }

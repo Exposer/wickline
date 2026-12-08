@@ -1638,6 +1638,8 @@ export default {
   'scr.overflow.more': { one: '{n} rótulo precisa de mais espaço; abra esta lista ou aproxime o zoom', other: '{n} rótulos precisam de mais espaço; abra esta lista ou aproxime o zoom' },
   'scr.overflow.price': 'Preço: {price} · Horário: {time} · Cor: {color}',
   'scr.overflow.vline': 'Legenda da linha vertical · Horário: {time} · Cor: {color}',
+  'scr.notice': '{script} · {ticker}: {text}',
+  'scr.noticeMore': { one: '{script} · {ticker}: {text} (+{n} outro)', other: '{script} · {ticker}: {text} (+{n} outros)' },
   'scr.tpl.strategy': 'Estratégia: {name}',
   'scr.tpl.blank': 'Indicador em branco',
   'scr.tpl.emaCrossSignals': 'Setas de cruzamento de EMA (sem backtest)',

@@ -1638,6 +1638,8 @@ export default {
   'scr.overflow.more': '{n} 个标签空间不足；展开此列表或放大图表',
   'scr.overflow.price': '价格：{price} · 时间：{time} · 颜色：{color}',
   'scr.overflow.vline': '竖线标题 · 时间：{time} · 颜色：{color}',
+  'scr.notice': '{script} · {ticker}：{text}',
+  'scr.noticeMore': '{script} · {ticker}：{text}（另有 {n} 条）',
   'scr.tpl.strategy': '策略：{name}',
   'scr.tpl.blank': '空白指标',
   'scr.tpl.emaCrossSignals': 'EMA 交叉箭头（不回测）',

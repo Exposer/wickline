@@ -88,8 +88,8 @@ test('non-overlay draw-only is rejected, a real subplot permits the same drawing
   assert.equal(run.plots, 1); assert.equal(verdict(run).ok, true);
   assert.equal(verdict(run).summary, '1 plot, 5 drawings');
 });
-test('no output and logs do not masquerade as chart output', () => {
-  for (const source of ['', "log('Not a drawing');"]) {
+test('no output, logs and notices do not masquerade as chart output', () => {
+  for (const source of ['', "log('Not a drawing');", "notify('local','Not a drawing');"]) {
     const run = sandboxRun(`indicator('Empty',{overlay:true}); ${source}`);
     assert.equal(run.ok, true, JSON.stringify(run)); assert.equal(run.drawings, 0);
     assert.equal(verdict(run).ok, false);

@@ -29,6 +29,7 @@ import { alertLineStyle } from './alert-line-style.js';
 import { ScriptEditor } from './script-editor.js';
 import { StrategyTester } from './strategy-tester.js';
 import { scriptStore, TEMPLATES } from './scripts.js';
+import { createNoticeLimiter, noticeMessage } from './script-notices.js';
 import {
   loadCommunity, communityHtml, communityCount, communityEntry, installedCopy, installCommunity, fetchCommunityCode,
   setCommunityView, likeUrl, isOfficial, authorLabel,
@@ -188,6 +189,7 @@ const views = [];
 let activeView = null;
 let maximized = null;
 let crosshairOwner = null;
+const allowNotice = createNoticeLimiter(); // notify() toasts, per script
 
 // Resolve the real element under the pointer, even while the workspace owns pointer capture.
 new MiddleMouseEraser(chartsEl, (event) => {
@@ -207,6 +209,11 @@ function createView(state) {
       trading.onViewChange(x);
     },
     onStrategy: (x, entry) => tester.onResult(x, entry),
+    onScriptNotices: (x, entry, notices) => {
+      // Named, and limited per script (on every chart it runs on), so one script can't flood the screen.
+      const { show, more } = allowNotice(entry.inst.scriptId ?? entry.inst.id, notices.length);
+      if (show) toast(noticeMessage(t, { script: entry.name, ticker: displayTicker(x.state.symbol), text: notices[0].text, more }));
+    },
     onAlpacaKey: () => openAlpacaKey(),
     onStatus: (x) => { if (x === activeView) syncStatus(); },
     onUpdate: (x) => { if (x === activeView) syncTitle(); trading.onChartUpdate(x); },
