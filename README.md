@@ -189,7 +189,7 @@ A free, open-source charting platform.
 
 Not sure which Mac you have? Apple menu → **About This Mac**: "Chip: Apple M…" is Apple silicon, "Processor: … Intel" is Intel.
 
-The app isn't code-signed, because signing certificates cost money, so the first launch shows a warning:
+The app isn't code-signed yet (see [Code signing policy](#code-signing-policy)), so the first launch shows a warning:
 - **Windows:** in the "Windows protected your PC" message, click **More info → Run anyway**.
 - **macOS:** drag Wickline into Applications and open it. When macOS says it can't verify the app, don't click **Move to Trash**: click **Cancel** (or **Done**), then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. On macOS 14 and older, right-clicking the app and choosing **Open** also works.
 - **macOS says the app "is damaged"** (versions before 0.1.6 did this on Apple silicon): run `xattr -cr /Applications/Wickline.app` in Terminal. That removes the "downloaded from the internet" flag.
@@ -565,6 +565,20 @@ Charts are rendered with [TradingView Lightweight Charts™](https://www.trading
 - More data sources (e.g. Kraken, OKX, or keyed providers like Alpaca/Polygon)
 
 Contributions are welcome. Open an issue or a pull request.
+
+## Code signing policy
+
+Windows releases are set to be signed for free through [SignPath.io](https://about.signpath.io), with a certificate by [SignPath Foundation](https://signpath.org). The application is pending, so current downloads are still unsigned.
+
+- Only files built by GitHub Actions from this repository's public code are signed. Nothing built on a personal computer is signed.
+- Committers and approvers: [keptaduona](https://github.com/keptaduona). Committers may change the code without another review.
+- Reviewers: every pull request from outside contributors is reviewed by [keptaduona](https://github.com/keptaduona) before it is merged.
+- Each release is signed only after [keptaduona](https://github.com/keptaduona) approves the signing request.
+- Everyone with commit or signing rights uses two-factor sign-in on GitHub and SignPath.
+
+### Privacy
+
+Wickline has no analytics or telemetry and no account. It only connects to the services you use: the market data sources you pick (Yahoo, Binance, Coinbase and others), a broker or data provider you add your own key for, GitHub for the update check (which you can turn off) and the community script library, and a proxy if you set one. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
 ## License
 
