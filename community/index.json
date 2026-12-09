@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-08T16:53:00Z",
+  "updated": "2026-12-09T01:41:47Z",
   "scripts": [
     {
       "id": "wickline-ema-cross-signals",
@@ -344,6 +344,27 @@
       "file": "scripts/25-bar-count.js",
       "size": 8209,
       "sha256": "9429f66e3704f40990305bf64db9ffd75d192912db1538bdf0dfdbc5790961f6"
+    },
+    {
+      "id": "33-ict-kill-zones-levels",
+      "issue": 33,
+      "name": "ICT-kill Zones & Levels",
+      "description": "An ICT-inspired intraday overlay featuring customizable kill zones, session highs and lows, previous day/week/month levels, opening prices, timestamps, and range statistics, with automatic label spacing. Requires Wickline 0.1.24 or newer.",
+      "kind": "indicator",
+      "tags": [
+        "ict",
+        "kill-zones",
+        "sessions",
+        "key-levels",
+        "intraday"
+      ],
+      "author": "Tonylo-lab",
+      "created": "2026-11-29T09:43:10Z",
+      "updated": "2026-12-09T01:41:47Z",
+      "likes": 0,
+      "file": "scripts/33-ict-kill-zones-levels.js",
+      "size": 31391,
+      "sha256": "02956ced3a9bab6ba34646250178d0adc0b61438b2f17eef0f04c5b79f597ecd"
     },
     {
       "id": "61-wavetrend-step-filter",
